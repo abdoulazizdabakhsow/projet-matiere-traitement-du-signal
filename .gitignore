@@ -1,0 +1,12 @@
+# Enregistrements : jamais dans le dépôt
+donnees/
+*.wav
+*.mp3
+
+# Table qui relie un nom à un identifiant : jamais dans le dépôt
+correspondance*
+
+# Fichiers temporaires MATLAB
+*.asv
+*.m~
+slprj/
