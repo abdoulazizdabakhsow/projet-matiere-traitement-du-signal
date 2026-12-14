@@ -1,0 +1,4 @@
+methode,apprentissage_s,reconnaissance_ms,parametres,exemples_par_mot
+DTW,0.0000,56.7380,756112.5000,55.5000
+HMM-GMM,25.4601,21.8684,11412.0000,55.5000
+MLP,0.5162,0.7304,50374.0000,55.5000

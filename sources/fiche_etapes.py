@@ -14,6 +14,8 @@ from reportlab.lib.units import mm
 from reportlab.platypus import (KeepTogether, Paragraph, SimpleDocTemplate,
                                 Spacer, Table, TableStyle)
 
+from polices import POLICE
+
 SORTIE = Path(__file__).resolve().parent.parent / "fiche_etapes_projet_matiere.pdf"
 VERSION = "14 décembre 2026"
 
@@ -153,21 +155,36 @@ PHASES = [
             "Avec bruit : le seuil supprime presque toutes les actions fausses (à 0 dB : 33 % -> 0 %), mais la "
             "lampe ignore alors beaucoup de vraies commandes (à 10 dB, 44 à 61 % d'actions justes, le reste rien).",
         ], "taux de fausses alarmes, seuils retenus, figures etape9_compromis.png et etape9_bruit.png.", "B."),
-        (10, "Adapter à la voix de l'utilisateur", "À FAIRE", [
-            "Mode d'enrôlement : l'utilisateur enregistre ses références (5 répétitions de chacun des 6 mots, "
-            "soit 30 enregistrements).",
-            "Mesurer le gain par rapport à une voix inconnue, sur les mêmes fichiers de test (répétitions 6 à 8).",
-        ], "chiffres « voix inconnue » et « voix enrôlée » avec leurs intervalles.", "B."),
-        (11, "Point de contrôle", "À FAIRE", [
-            "Vérifier que tout fonctionne de bout en bout, même avec des résultats moyens.",
-            "Si ce n'est pas le cas, abandonner l'étape 10 et garder le nettoyage du bruit et la démo.",
+        (10, "Adapter à la voix de l'utilisateur", "FAIT", [
+            "python/enrolement.py : session guidée au micro, 5 répétitions des 6 mots (30 fichiers, contrôle "
+            "de chaque prise), dans donnees/utilisateurs/. python/reconnaisseur.py : le système complet en un "
+            "objet, avec les références du corpus, de l'utilisateur, ou les deux.",
+            "Mesure (exp_enrolement.py), mêmes 142 fichiers de test : sans bruit, voix inconnue 95,1 %, voix "
+            "enrôlée seule 93,7 %, mixte (corpus + enrôlement) 95,8 % ; différences non significatives (McNemar).",
+            "Avec bruit (moyenne des 4 bruits) : la version mixte gagne 2 à 3 points sur la voix inconnue "
+            "(10 dB : 85,9 -> 88,6 % ; 0 dB : 50,4 -> 53,3 %), différence significative (62 essais contre 7, "
+            "p < 0,001). La voix enrôlée seule fait moins bien (5 références par mot seulement).",
+            "Retenu pour la démo : mode mixte, l'utilisateur AJOUTE sa voix aux références du corpus.",
+        ], "chiffres « voix inconnue », « voix enrôlée » et « mixte » avec intervalles (etape10_*).", "B."),
+        (11, "Point de contrôle", "FAIT", [
+            "python verifier_tout.py : cas tests des modules, système complet sur un locuteur jamais vu (sans "
+            "bruit, robinet à 10 dB, silence, mot inconnu), puis avec enrôlement : 14 vérifications sur 14.",
+            "Sur ces essais : 5 justes, 2 refusés par prudence (la lampe ne fait rien), aucune action fausse.",
+            "Temps de calcul : environ 20 à 60 ms par commande selon la charge, pour 2 s de son et environ "
+            "360 références ; 6 Mo de caractéristiques en mémoire.",
+            "Décision : tout fonctionne de bout en bout, on garde l'étape 10 et on passe à la démonstration.",
         ], "décision claire et notée.", "tous."),
-        (12, "Comparer avec une méthode plus moderne", "OPTION", [
-            "Tester un petit réseau de neurones sur vos fichiers (scikit-learn, ou PyTorch s'il est installé). "
-            "Avec 8 locuteurs, surveiller le risque de manquer d'exemples.",
-            "Refaire le test du HMM à nombre d'exemples égal, resté inachevé dans le mini-projet "
-            "(GMM de scikit-learn).",
-        ], "une ligne de plus dans le tableau comparatif.", "B."),
+        (12, "Comparer avec une méthode plus moderne", "FAIT", [
+            "python/modeles.py et exp_modeles.py : HMM-GMM (6 états, 4 gaussiennes, traduit du mini-projet) et "
+            "petit réseau de neurones (MLP, 64 neurones). Les trois méthodes apprennent sur LES MÊMES exemples "
+            "(environ 56 par mot) : c'est le test à nombre d'exemples égal resté inachevé au mini-projet.",
+            "Sans bruit : DTW 95,1 %, HMM-GMM 93,0 % (différence non significative), MLP 83,1 % (nettement "
+            "moins bon : trop peu d'exemples pour un réseau de neurones).",
+            "Avec bruit, le HMM-GMM résiste mieux au bruit blanc et au robinet (10 dB : 98,6 et 95,8 % contre "
+            "85,9 et 88,7 % pour la DTW), autant pour la vaisselle et le ventilateur.",
+            "Coût : DTW sans apprentissage mais garde toutes les références (756 000 valeurs) ; HMM-GMM 25 s "
+            "d'apprentissage, 11 400 paramètres, 22 ms par mot ; MLP 0,5 s, 50 000 paramètres, moins de 1 ms.",
+        ], "une ligne de plus dans le tableau comparatif (resultats/etape12_*).", "B."),
     ]),
     ("Phase 3 : La démonstration", [
         (13, "Construire l'écran de contrôle", "À FAIRE", [
@@ -266,17 +283,17 @@ CONTROLE = [
 
 # ----------------------------------------------------------------- mise en page
 S = {
-    "titre": ParagraphStyle("titre", fontName="Helvetica-Bold", fontSize=20, leading=24,
+    "titre": ParagraphStyle("titre", fontName=POLICE["gras"], fontSize=20, leading=24,
                             textColor=BLEU_NUIT, spaceAfter=4),
-    "sous_titre": ParagraphStyle("sous_titre", fontName="Helvetica", fontSize=11, leading=14,
+    "sous_titre": ParagraphStyle("sous_titre", fontName=POLICE["normal"], fontSize=11, leading=14,
                                  textColor=GRIS_TEXTE, spaceAfter=10),
-    "texte": ParagraphStyle("texte", fontName="Helvetica", fontSize=8.5, leading=11.5),
-    "cle": ParagraphStyle("cle", fontName="Helvetica-Bold", fontSize=8.5, leading=11.5, textColor=BLEU_NUIT),
-    "h2": ParagraphStyle("h2", fontName="Helvetica-Bold", fontSize=12, leading=15, textColor=BLEU_NUIT,
+    "texte": ParagraphStyle("texte", fontName=POLICE["normal"], fontSize=8.5, leading=11.5),
+    "cle": ParagraphStyle("cle", fontName=POLICE["gras"], fontSize=8.5, leading=11.5, textColor=BLEU_NUIT),
+    "h2": ParagraphStyle("h2", fontName=POLICE["gras"], fontSize=12, leading=15, textColor=BLEU_NUIT,
                          spaceBefore=10, spaceAfter=6),
-    "phase": ParagraphStyle("phase", fontName="Helvetica-Bold", fontSize=12, leading=15, textColor=colors.white),
-    "etape": ParagraphStyle("etape", fontName="Helvetica-Bold", fontSize=10, leading=13, textColor=BLEU_NUIT),
-    "puce": ParagraphStyle("puce", fontName="Helvetica", fontSize=8.5, leading=11.5, leftIndent=10,
+    "phase": ParagraphStyle("phase", fontName=POLICE["gras"], fontSize=12, leading=15, textColor=colors.white),
+    "etape": ParagraphStyle("etape", fontName=POLICE["gras"], fontSize=10, leading=13, textColor=BLEU_NUIT),
+    "puce": ParagraphStyle("puce", fontName=POLICE["normal"], fontSize=8.5, leading=11.5, leftIndent=10,
                            bulletIndent=0, spaceAfter=1),
 }
 LARGEUR = A4[0] - 36 * mm
@@ -284,7 +301,7 @@ LARGEUR = A4[0] - 36 * mm
 
 def statut_para(statut):
     return Paragraph(f'<font color="{STATUTS[statut].hexval()}"><b>{statut}</b></font>',
-                     ParagraphStyle("s", fontName="Helvetica-Bold", fontSize=8, alignment=2))
+                     ParagraphStyle("s", fontName=POLICE["gras"], fontSize=8, alignment=2))
 
 
 def carte_etape(num, titre, statut, points, resultat, resp):
@@ -321,7 +338,7 @@ def bandeau_phase(titre):
 
 def pied_de_page(canvas, doc):
     canvas.saveState()
-    canvas.setFont("Helvetica", 7.5)
+    canvas.setFont(POLICE["normal"], 7.5)
     canvas.setFillColor(GRIS_TEXTE)
     canvas.drawString(18 * mm, 10 * mm, "Projet matière - Traitement du signal - DIC1 GIT, EPT")
     canvas.drawRightString(A4[0] - 18 * mm, 10 * mm, f"Page {doc.page}")
@@ -341,8 +358,9 @@ def construire():
         "sur ce qui a été fait jusqu'ici ; à corriger si besoin.<br/><br/>"
         "<b>Changements depuis la version précédente :</b> passage de MATLAB à Python pour le code ; corpus "
         "arrêté à 8 locuteurs (448 fichiers) ; enregistrements terminés, avec une écoute de contrôle à finir "
-        "(étape 4) ; intervalles de confiance recalculés ; étapes 5 à 9 faites (SNR désormais "
-        "mesuré sur la parole ; tableau « avant » ; nettoyage du bruit ; seuil de confiance).<br/><br/>"
+        "(étape 4) ; intervalles de confiance recalculés ; étapes 5 à 12 faites : SNR mesuré "
+        "sur la parole, tableau « avant », nettoyage du bruit, seuil de confiance, enrôlement, point de "
+        "contrôle, comparaison avec HMM-GMM et réseau de neurones.<br/><br/>"
         "<b>Rôles proposés :</b> A = son et nettoyage du bruit, B = reconnaissance, C = évaluation, écran de "
         "contrôle et coordination.", S["texte"])]], colWidths=[LARGEUR])
     encadre.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), FOND_ENCADRE),

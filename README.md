@@ -25,6 +25,11 @@ Sous Linux avec Anaconda, sounddevice a aussi besoin de PortAudio : `conda insta
 - `python/exp_nettoyage.py` : étape 8, réglage (`--reglage`) puis mesure avant/après nettoyage
 - `python/confiance.py` : mesures de doute et décision « ne rien faire »
 - `python/exp_rejet.py` : étape 9, réglage (`--reglage`) puis fausses alarmes et faux rejets
+- `python/reconnaisseur.py` : le système complet en un objet (signal -> action de la lampe)
+- `python/enrolement.py` : enrôlement d'un utilisateur au micro (30 enregistrements)
+- `python/exp_enrolement.py` : étape 10, voix inconnue, enrôlée et mixte
+- `python/verifier_tout.py` : étape 11, point de contrôle de bout en bout
+- `python/modeles.py`, `python/exp_modeles.py` : étape 12, HMM-GMM et réseau de neurones contre DTW
 - `enregistrerSession.m`, `chargerCommandes.m` : scripts MATLAB qui ont servi à enregistrer le corpus
 - `sources/fiche_etapes.py` : génère `fiche_etapes_projet_matiere.pdf` (feuille de route)
 - `resultats/` : figures et tableaux des mesures
@@ -40,6 +45,9 @@ python dtw.py       # DTW sur les séquences jouets du mini-projet
 python exp_avant.py # mesures de l'étape 7 (environ 40 s)
 python exp_nettoyage.py  # mesures de l'étape 8 (environ 40 s ; --reglage : environ 7 min)
 python exp_rejet.py      # mesures de l'étape 9 (environ 45 s ; --reglage : environ 10 s)
+python exp_enrolement.py # mesures de l'étape 10 (environ 1 min)
+python verifier_tout.py  # étape 11 : tout le système de bout en bout (--micro : essai en direct)
+python exp_modeles.py    # mesures de l'étape 12 (environ 1 min)
 ```
 
 ## Données
