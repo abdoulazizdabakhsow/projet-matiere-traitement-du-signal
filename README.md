@@ -2,9 +2,42 @@
 
 Projet matière de traitement du signal, DIC1 GIT, EPT.
 
+## Installation
+
+```bash
+pip install -r requirements.txt
+```
+
+Sous Linux avec Anaconda, sounddevice a aussi besoin de PortAudio : `conda install -c conda-forge portaudio` (détails dans `requirements.txt`).
+
 ## Contenu
-- enregistrerSession.m : enregistrement guidé du corpus
-- chargerCommandes.m : chargement des fichiers dans une table
+- `python/config.py` : tous les réglages (chemins, vocabulaire, protocole, chaîne de traitement)
+- `python/donnees.py` : chargement du corpus et découpages d'évaluation (voix inconnue, voix enrôlée)
+- `python/bruit.py` : versions bruitées des fichiers de test, SNR mesuré sur la parole
+- `python/micro.py` : accès au micro, avec choix automatique de l'entrée
+- `python/enregistrer_bruit.py` : enregistrement d'un bruit de fond réel
+- `python/controle_ecoute.py` : écoute de contrôle des fichiers douteux, et réenregistrement
+- `python/caracteristiques.py` : VAD, prétraitement, MFCC, deltas, CMVN
+- `python/dtw.py` : DTW et reconnaissance par plus proche voisin
+- `python/evaluation.py` : précision sur le mot, l'action et par langue, intervalles de confiance
+- `python/exp_avant.py` : étape 7, tableau « avant » (propre et bruité)
+- `python/nettoyage.py` : soustraction spectrale, appliquée seulement si le SNR estimé est sous 15 dB
+- `python/exp_nettoyage.py` : étape 8, réglage (`--reglage`) puis mesure avant/après nettoyage
+- `enregistrerSession.m`, `chargerCommandes.m` : scripts MATLAB qui ont servi à enregistrer le corpus
+- `sources/fiche_etapes.py` : génère `fiche_etapes_projet_matiere.pdf` (feuille de route)
+- `resultats/` : figures et tableaux des mesures
+
+Chaque module Python se vérifie seul. Depuis `python/` :
+
+```bash
+python donnees.py   # corpus complet et règles des découpages
+python bruit.py     # SNR obtenus, exemples à écouter, figure
+python micro.py     # entrées audio et micro retenu
+python caracteristiques.py  # MFCC contre librosa, figure de la VAD
+python dtw.py       # DTW sur les séquences jouets du mini-projet
+python exp_avant.py # mesures de l'étape 7 (environ 40 s)
+python exp_nettoyage.py  # mesures de l'étape 8 (environ 40 s ; --reglage : environ 7 min)
+```
 
 ## Données
-Les enregistrements ne sont pas dans ce dépôt (confidentialité, voir le protocole).
+Les enregistrements ne sont pas dans ce dépôt (confidentialité, voir le protocole). Placer le corpus dans `donnees/commandes/` (un dossier par locuteur) et les bruits de fond dans `donnees/bruits/`.

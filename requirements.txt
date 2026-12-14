@@ -1,0 +1,39 @@
+# Dépendances Python du projet matière (Python 3.10 ou plus récent)
+#   pip install -r requirements.txt
+#
+# sounddevice a besoin de la bibliothèque PortAudio :
+#   - Anaconda : conda install -c conda-forge portaudio
+#   - Ubuntu   : sudo apt install libportaudio2
+#   - Windows et macOS : fournie avec le paquet, rien à faire
+# Sous Linux, ouvrir le micro avec device='default' (le périphérique matériel
+# brut peut refuser les 16 kHz).
+
+# Calcul et traitement du signal
+numpy>=2.0
+scipy>=1.11
+
+# Lecture/écriture WAV et micro en direct
+soundfile>=0.12
+sounddevice>=0.4.6
+
+# Tables (équivalent des table MATLAB)
+pandas>=2.0
+
+# Classifieurs (GMM, réseau de neurones) et métriques
+scikit-learn>=1.4
+
+# Accélération de la DTW (boucles compilées) et calcul en parallèle
+numba>=0.58
+joblib>=1.3
+
+# Figures
+matplotlib>=3.8
+
+# Écran de contrôle (interface graphique)
+PySide6>=6.6
+
+# Uniquement pour vérifier nos MFCC contre une implémentation de référence
+librosa>=0.10
+
+# Uniquement pour régénérer la feuille de route (sources/fiche_etapes.py)
+reportlab>=4.0

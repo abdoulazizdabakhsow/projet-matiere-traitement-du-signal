@@ -10,3 +10,9 @@ correspondance*
 *.asv
 *.m~
 slprj/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/

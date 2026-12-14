@@ -1,0 +1,25 @@
+Étape 8 - essais de conception, sur la VALIDATION uniquement (14/12/2026)
+Requêtes : répétitions 1 à 5 ; références : autres locuteurs ; bruits de réglage : rose, vélo.
+Soustraction spectrale α = 2, β = 0,05 (réglés au préalable, etape8_reglage.csv).
+Précision sur le mot (%).
+
+                          propre rose20 rose10 rose5 velo20 velo10 velo5  moyenne
+sans nettoyage              97.1   97.5   82.4   46.9   95.8   62.8   37.7     74.3
+toujours (α=2)              90.4   93.7   90.0   79.1   89.5   84.9   65.7     84.8
+Berouti toujours            90.4   87.4   76.6   70.3   80.8   73.6   70.7     78.5
+si SNR estimé < 15 dB       97.1   97.1   91.2   85.4   97.1   88.7   77.4     90.6   <- retenu
+si SNR estimé < 20 dB       95.0   92.1   90.8   85.4   92.1   89.1   77.8     88.9
+si SNR estimé < 25 dB       89.5   92.9   90.4   84.1   90.4   88.7   75.7     87.4
+Berouti si SNR < 20         97.1   83.3   82.8   79.9   79.9   83.7   82.0     84.1
+
+Variante « VAD avec seuil au plus à E_max - plafond » (nettoyage toujours) : plafond 30, 40,
+50 dB -> moyenne 82.5, 84.6, 84.8 : aucun gain, non retenue (vad_plafond_db = None).
+
+Historique : une première version nettoyait toujours les fichiers à reconnaître mais pas les
+références. Mesurée sur le test, elle faisait chuter le signal propre de 95,1 % à 71,8 %.
+Ce défaut a conduit aux essais ci-dessus ; le choix final (seuil de SNR) a été fait sur la
+validation, sans regarder à nouveau le test.
+
+Fiabilité de l'estimation du SNR (bruit rose, 100 fichiers, médiane [min ; max]) :
+  propre -> 40.8 [18.7 ; 49.1] ; 30 dB -> 31.8 ; 20 dB -> 17.5 [14.0 ; 21.5] ;
+  10 dB -> 8.3 [5.5 ; 12.3] ; 5 dB -> 5.0 ; 0 dB -> 3.1 (sous-estimé à très faible SNR).
