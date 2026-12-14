@@ -23,6 +23,8 @@ Sous Linux avec Anaconda, sounddevice a aussi besoin de PortAudio : `conda insta
 - `python/exp_avant.py` : étape 7, tableau « avant » (propre et bruité)
 - `python/nettoyage.py` : soustraction spectrale, appliquée seulement si le SNR estimé est sous 15 dB
 - `python/exp_nettoyage.py` : étape 8, réglage (`--reglage`) puis mesure avant/après nettoyage
+- `python/confiance.py` : mesures de doute et décision « ne rien faire »
+- `python/exp_rejet.py` : étape 9, réglage (`--reglage`) puis fausses alarmes et faux rejets
 - `enregistrerSession.m`, `chargerCommandes.m` : scripts MATLAB qui ont servi à enregistrer le corpus
 - `sources/fiche_etapes.py` : génère `fiche_etapes_projet_matiere.pdf` (feuille de route)
 - `resultats/` : figures et tableaux des mesures
@@ -37,6 +39,7 @@ python caracteristiques.py  # MFCC contre librosa, figure de la VAD
 python dtw.py       # DTW sur les séquences jouets du mini-projet
 python exp_avant.py # mesures de l'étape 7 (environ 40 s)
 python exp_nettoyage.py  # mesures de l'étape 8 (environ 40 s ; --reglage : environ 7 min)
+python exp_rejet.py      # mesures de l'étape 9 (environ 45 s ; --reglage : environ 10 s)
 ```
 
 ## Données

@@ -1,0 +1,5 @@
+mode,score,seuil,faux_rejets,fausses_alarmes,erreur_equilibree,n_vrais,n_faux
+inconnue,distance,3.3779,0.1967,0.0000,0.0983,239,24
+inconnue,rapport,0.8789,0.3305,0.0417,0.1861,239,24
+enrolee,distance,3.4362,0.1088,0.0000,0.0544,239,24
+enrolee,rapport,0.8969,0.0921,0.0417,0.0669,239,24

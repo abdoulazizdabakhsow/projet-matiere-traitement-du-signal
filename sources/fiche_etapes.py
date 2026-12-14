@@ -140,11 +140,19 @@ PHASES = [
             "mais perte en voix enrôlée à 10 dB (84 -> 64 %) : le spectre du bruit, supposé constant, est faux "
             "quand le ventilateur se tourne vers le micro.",
         ], "courbes avant/après (resultats/etape8_avant_apres.png) et tableau etape8_apres.csv.", "A."),
-        (9, "Gérer le « ne rien faire »", "À FAIRE", [
-            "Ajouter un seuil de confiance : si le programme n'est pas assez sûr, la lampe ne réagit pas.",
-            "Mesurer les fausses alarmes sur les essais « silence » et sur les mots « inconnu » dans les "
-            "trois langues, et choisir le seuil.",
-        ], "taux de fausses alarmes et seuil retenu.", "B."),
+        (9, "Gérer le « ne rien faire »", "FAIT", [
+            "python/confiance.py et exp_rejet.py. Doute = distance DTW au plus proche voisin (préférée au "
+            "rapport d'hésitation on/off en réglage : erreur équilibrée 7,6 % contre 12,6 %). Au-dessus du "
+            "seuil, la lampe ne fait rien. Un seuil par mode (voix inconnue 3,38 ; voix enrôlée 3,44).",
+            "Partage réglage / test : répétitions 1 à 5, « bonjour », « nieuweul », silence 1 / répétitions "
+            "6 à 8, « aller », « demal », « gnam », silences 2 et 3.",
+            "Test sans bruit : fausses alarmes 7,5 % [2,6 ; 19,9] en voix inconnue (3 sur 40 ; aucun silence "
+            "accepté), 10 % en voix enrôlée ; prix à payer : 19,7 % de vraies commandes ignorées en voix "
+            "inconnue, 8,5 % en voix enrôlée. Sans seuil, 100 % de fausses alarmes.",
+            "Faux mots acceptés : « aller » et « gnam » pris pour « fayal » ou « gnif » (sons proches : -al, gn-).",
+            "Avec bruit : le seuil supprime presque toutes les actions fausses (à 0 dB : 33 % -> 0 %), mais la "
+            "lampe ignore alors beaucoup de vraies commandes (à 10 dB, 44 à 61 % d'actions justes, le reste rien).",
+        ], "taux de fausses alarmes, seuils retenus, figures etape9_compromis.png et etape9_bruit.png.", "B."),
         (10, "Adapter à la voix de l'utilisateur", "À FAIRE", [
             "Mode d'enrôlement : l'utilisateur enregistre ses références (5 répétitions de chacun des 6 mots, "
             "soit 30 enregistrements).",
@@ -333,8 +341,8 @@ def construire():
         "sur ce qui a été fait jusqu'ici ; à corriger si besoin.<br/><br/>"
         "<b>Changements depuis la version précédente :</b> passage de MATLAB à Python pour le code ; corpus "
         "arrêté à 8 locuteurs (448 fichiers) ; enregistrements terminés, avec une écoute de contrôle à finir "
-        "(étape 4) ; intervalles de confiance recalculés ; étapes 5 à 8 faites (SNR désormais "
-        "mesuré sur la parole ; tableau « avant » ; nettoyage du bruit).<br/><br/>"
+        "(étape 4) ; intervalles de confiance recalculés ; étapes 5 à 9 faites (SNR désormais "
+        "mesuré sur la parole ; tableau « avant » ; nettoyage du bruit ; seuil de confiance).<br/><br/>"
         "<b>Rôles proposés :</b> A = son et nettoyage du bruit, B = reconnaissance, C = évaluation, écran de "
         "contrôle et coordination.", S["texte"])]], colWidths=[LARGEUR])
     encadre.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), FOND_ENCADRE),

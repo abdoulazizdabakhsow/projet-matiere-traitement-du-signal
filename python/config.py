@@ -83,6 +83,20 @@ class Config:
     dtw_bande: float = float("inf")   # demi-largeur Sakoe-Chiba (inf = sans bande)
     k_voisins: int = 1                # 1 = plus proche voisin
 
+    # ------------------------------------------- « ne rien faire », étape 9 (B)
+    # Fichiers « inconnu » : le numéro est le mot (1 bonjour, 2 aller, 3 nieuweul, 4 demal, 5 gnam).
+    # Réglage du seuil sur une partie des faux mots, mesure sur l'autre (3 langues au test).
+    rejet_reps_inconnu_reglage: tuple = (1, 3)     # bonjour (fr), nieuweul (wo)
+    rejet_reps_inconnu_test: tuple = (2, 4, 5)     # aller (fr), demal (wo), gnam (pu)
+    rejet_reps_silence_reglage: tuple = (1,)
+    rejet_reps_silence_test: tuple = (2, 3)
+    # Mesure de doute et seuils, choisis par exp_rejet.py --reglage puis recopiés ici
+    # (None = pas de seuil : la lampe accepte tout). Réglage du 14/12/2026 (etape9_reglage.csv) :
+    # « distance » (erreur équilibrée 7,6 %) préférée au « rapport » (12,6 %).
+    rejet_score: str = "distance"
+    rejet_seuil_inconnue: object = 3.3779
+    rejet_seuil_enrolee: object = 3.4362
+
     # ------------------------------------------------------------------ micro
     # "auto" : micro.py choisit l'entrée à 16 kHz qui capte vraiment du son
     # (sous Linux, « default » peut être la prise casque vide).
