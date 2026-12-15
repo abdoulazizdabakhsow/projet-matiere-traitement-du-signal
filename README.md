@@ -30,6 +30,8 @@ Sous Linux avec Anaconda, sounddevice a aussi besoin de PortAudio : `conda insta
 - `python/exp_enrolement.py` : étape 10, voix inconnue, enrôlée et mixte
 - `python/verifier_tout.py` : étape 11, point de contrôle de bout en bout
 - `python/modeles.py`, `python/exp_modeles.py` : étape 12, HMM-GMM et réseau de neurones contre DTW
+- `interface/` : étape 13, l'écran de contrôle. Un petit serveur Flask (`app.py`) sert une page HTML/CSS ; tout le calcul reste dans `python/`
+- `raspberry/` : étape 15, la vraie lampe. `test_led.py`, `serveur_lampe.py` et `lampe.service` tournent sur la Raspberry Pi ; tout est expliqué pas à pas dans `guide_fablab_raspberry.pdf` (généré par `sources/guide_fablab.py`)
 - `enregistrerSession.m`, `chargerCommandes.m` : scripts MATLAB qui ont servi à enregistrer le corpus
 - `sources/fiche_etapes.py` : génère `fiche_etapes_projet_matiere.pdf` (feuille de route)
 - `resultats/` : figures et tableaux des mesures
@@ -48,6 +50,13 @@ python exp_rejet.py      # mesures de l'étape 9 (environ 45 s ; --reglage : env
 python exp_enrolement.py # mesures de l'étape 10 (environ 1 min)
 python verifier_tout.py  # étape 11 : tout le système de bout en bout (--micro : essai en direct)
 python exp_modeles.py    # mesures de l'étape 12 (environ 1 min)
+```
+
+Pour l'écran de contrôle (étape 13), depuis `interface/` :
+
+```bash
+python app.py            # puis ouvrir http://localhost:5000 (Espace = parler)
+python app.py --lampe http://lampe.local:8000   # étape 15 : pilote aussi la LED de la Raspberry Pi
 ```
 
 ## Données

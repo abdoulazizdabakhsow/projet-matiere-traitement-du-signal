@@ -84,6 +84,9 @@ class Reconnaisseur:
             snr_estime=float(snr), nettoye=y is not x,
             debut=info["debut"] / CFG.fs, fin=info["fin"] / CFG.fs,   # parole détectée (s)
             reference_origine=self.refs_origine[i],
+            # meilleure distance pour chaque commande (pour l'écran de contrôle)
+            distances_par_commande={c: float(min((dj for dj, cj in zip(d, self.refs_cmd) if cj == c),
+                                                 default=np.inf)) for c in CFG.commandes},
             signal_nettoye=y,
             duree_calcul=time.perf_counter() - t0,
         )

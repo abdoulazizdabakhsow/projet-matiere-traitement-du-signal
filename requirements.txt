@@ -29,8 +29,8 @@ joblib>=1.3
 # Figures
 matplotlib>=3.8
 
-# Écran de contrôle (interface graphique)
-PySide6>=6.6
+# Écran de contrôle (interface/app.py : serveur local, page HTML/CSS)
+flask>=3.0
 
 # Uniquement pour vérifier nos MFCC contre une implémentation de référence
 librosa>=0.10

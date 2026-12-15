@@ -1,0 +1,19 @@
+# Démarrage automatique du serveur de la lampe au branchement de la Raspberry Pi (étape 15).
+# Remplacer UTILISATEUR par votre nom d'utilisateur sur la carte (voir le guide, partie 9) :
+#   sed -i "s/UTILISATEUR/$USER/g" lampe.service
+#   sudo cp lampe.service /etc/systemd/system/
+#   sudo systemctl enable --now lampe
+
+[Unit]
+Description=Serveur de la lampe vocale (projet matière, étape 15)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=UTILISATEUR
+ExecStart=/usr/bin/python3 /home/UTILISATEUR/raspberry/serveur_lampe.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

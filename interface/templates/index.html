@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lampe vocale</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='10' r='7' fill='%23FFB547'/><rect x='9' y='17' width='6' height='4' rx='1' fill='%23A3A9B6'/></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{{ icones|safe }}
+
+<header class="entete">
+  <div class="marque">
+    <span class="logo"><svg class="i"><use href="#i-lightbulb"/></svg></span>
+    <div>
+      <h1>Lampe vocale</h1>
+      <p class="sous-titre">Wolof <span class="point"></span> Français <span class="point"></span> Pulaar</p>
+    </div>
+  </div>
+
+  <div class="etat-systeme">
+    <span class="puce" id="puce-micro" title="Micro utilisé">
+      <span class="voyant"></span><svg class="i"><use href="#i-mic"/></svg><span id="nom-micro">Micro…</span>
+    </span>
+    <span class="puce" id="puce-lampe" hidden>
+      <span class="voyant"></span><svg class="i"><use href="#i-power"/></svg><span id="nom-lampe">Lampe réelle</span>
+    </span>
+    <span class="puce" title="Nombre d'enregistrements de référence">
+      <svg class="i"><use href="#i-library"/></svg><span id="n-refs">…</span>&nbsp;références
+    </span>
+  </div>
+
+  <div class="mode">
+    <div class="segmente" role="radiogroup" aria-label="Références utilisées">
+      <button role="radio" aria-checked="true" data-mode="inconnue">
+        <svg class="i"><use href="#i-users"/></svg>Voix inconnue
+      </button>
+      <button role="radio" aria-checked="false" data-mode="mixte">
+        <svg class="i"><use href="#i-user-plus"/></svg><span id="libelle-mixte">Ma voix + corpus</span>
+      </button>
+    </div>
+    <button class="bouton secondaire" id="ouvrir-enrolement">
+      <svg class="i"><use href="#i-user-plus"/></svg>Enrôler une voix
+    </button>
+  </div>
+</header>
+
+<main class="grille">
+  <!-- ======================================================= colonne de gauche : la source -->
+  <section class="colonne gauche">
+    <article class="carte">
+      <h2><svg class="i"><use href="#i-mic"/></svg>Donner un ordre</h2>
+      <div class="zone-micro">
+        <button class="bouton-micro" id="parler" aria-label="Parler pendant 2 secondes">
+          <svg class="anneau" viewBox="0 0 120 120" aria-hidden="true">
+            <circle class="anneau-fond" cx="60" cy="60" r="54"/>
+            <circle class="anneau-progres" cx="60" cy="60" r="54"/>
+          </svg>
+          <span class="ondes" aria-hidden="true"><i></i><i></i><i></i></span>
+          <svg class="i"><use href="#i-mic"/></svg>
+        </button>
+        <div class="consigne">
+          <strong id="consigne-titre">Appuyez, puis parlez</strong>
+          <span id="consigne-detail">Enregistrement de 2 secondes. Raccourci : <kbd>Espace</kbd></span>
+        </div>
+      </div>
+
+      <div class="separateur"><span>ou un fichier du corpus</span></div>
+
+      <div class="ligne-choix">
+        <label for="locuteur">Locuteur</label>
+        <select id="locuteur"><option value="">Au hasard</option></select>
+      </div>
+      <div class="mots" id="mots-corpus"></div>
+
+      <label class="depot" id="depot">
+        <input type="file" id="fichier" accept=".wav,audio/wav" hidden>
+        <svg class="i"><use href="#i-upload"/></svg>
+        <span><strong>Importer un .wav</strong> ou le glisser ici</span>
+      </label>
+    </article>
+
+    <article class="carte">
+      <h2><svg class="i"><use href="#i-volume-2"/></svg>Bruit ajouté</h2>
+      <div class="bruits" id="bruits" role="radiogroup" aria-label="Type de bruit"></div>
+      <div class="segmente plein" id="niveaux" role="radiogroup" aria-label="Niveau du bruit"></div>
+      <p class="note" id="note-bruit">Le bruit est ajouté au signal avant toute la chaîne, comme dans les mesures.</p>
+    </article>
+
+    <article class="carte">
+      <h2><svg class="i"><use href="#i-sliders-horizontal"/></svg>Prudence de la lampe</h2>
+      <input type="range" id="seuil" aria-label="Seuil de rejet">
+      <div class="echelle"><span>Prudente</span><span id="valeur-seuil" class="mono">3,38</span><span>Tolérante</span></div>
+      <p class="note">Prudente : elle ignore plus souvent un vrai ordre. Tolérante : elle réagit plus souvent à tort.
+        <button class="lien" id="seuil-defaut">Revenir au réglage de l'étape 9</button></p>
+    </article>
+  </section>
+
+  <!-- ======================================================= centre : la lampe -->
+  <section class="scene" id="scene" data-lampe="off">
+    <div class="motif" aria-hidden="true"></div>
+    <div class="halo" aria-hidden="true"></div>
+
+    <svg class="lampe" id="lampe" viewBox="0 0 300 380" aria-hidden="true">
+      <defs>
+        <radialGradient id="g-verre" cx="50%" cy="58%" r="55%">
+          <stop offset="0" class="verre-1"/>
+          <stop offset="0.7" class="verre-2"/>
+          <stop offset="1" class="verre-3"/>
+        </radialGradient>
+        <radialGradient id="g-halo">
+          <stop offset="0" stop-color="#FFC56B" stop-opacity=".55"/>
+          <stop offset=".45" stop-color="#FF9A3D" stop-opacity=".18"/>
+          <stop offset="1" stop-color="#FF9A3D" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="g-cone" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#FFC56B" stop-opacity=".28"/>
+          <stop offset="1" stop-color="#FFC56B" stop-opacity="0"/>
+        </linearGradient>
+        <filter id="f-lueur" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="6" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+      </defs>
+      <g class="balancier">
+        <polygon class="cone" points="112,250 188,250 300,380 0,380" fill="url(#g-cone)"/>
+        <circle class="halo-svg" cx="150" cy="200" r="150" fill="url(#g-halo)"/>
+        <g class="rayons">
+          <line x1="150" y1="92" x2="150" y2="74"/><line x1="150" y1="308" x2="150" y2="326"/>
+          <line x1="42" y1="200" x2="24" y2="200"/><line x1="258" y1="200" x2="276" y2="200"/>
+          <line x1="74" y1="124" x2="61" y2="111"/><line x1="226" y1="124" x2="239" y2="111"/>
+          <line x1="74" y1="276" x2="61" y2="289"/><line x1="226" y1="276" x2="239" y2="289"/>
+        </g>
+        <line class="fil" x1="150" y1="0" x2="150" y2="78"/>
+        <rect class="douille" x="128" y="78" width="44" height="40" rx="6"/>
+        <path class="stries" d="M128 90h44M128 100h44M128 110h44"/>
+        <path class="ampoule" fill="url(#g-verre)"
+              d="M130 118h40v10c0 16 42 30 42 76a62 62 0 1 1-124 0c0-46 42-60 42-76z"/>
+        <g class="filament" filter="url(#f-lueur)">
+          <path d="M140 128 L141 184 M160 128 L159 184"/>
+          <path d="M141 184 q4.5 -9 9 0 q4.5 9 9 0"/>
+        </g>
+        <path class="reflet" d="M108 186 a44 44 0 0 1 22 -40"/>
+      </g>
+    </svg>
+
+    <div class="bulle-doute" id="bulle-doute" aria-hidden="true">?</div>
+
+    <div class="resultat" id="resultat" aria-live="polite">
+      <p class="etat-lampe" id="etat-lampe">La lampe est éteinte</p>
+      <div class="mot-reconnu" id="mot-reconnu">
+        <span class="mot attente" id="mot">En attente d'un ordre</span>
+        <div class="etiquettes" id="etiquettes"></div>
+      </div>
+      <p class="explication" id="explication">Dites « takkal », « allume-toi » ou « houbbu » pour allumer.</p>
+    </div>
+
+    <ol class="chaine" id="chaine" aria-label="Étapes du traitement">
+      <li data-etape="signal"><svg class="i"><use href="#i-audio-waveform"/></svg><span>Signal</span></li>
+      <li data-etape="nettoyage"><svg class="i"><use href="#i-filter"/></svg><span>Nettoyage</span></li>
+      <li data-etape="vad"><svg class="i"><use href="#i-scan-line"/></svg><span>Parole</span></li>
+      <li data-etape="mfcc"><svg class="i"><use href="#i-audio-lines"/></svg><span>MFCC</span></li>
+      <li data-etape="dtw"><svg class="i"><use href="#i-cpu"/></svg><span>DTW</span></li>
+      <li data-etape="decision"><svg class="i"><use href="#i-shield-check"/></svg><span>Décision</span></li>
+    </ol>
+
+    <div class="historique" id="historique" aria-label="Derniers ordres"></div>
+  </section>
+
+  <!-- ======================================================= colonne de droite : la décision -->
+  <section class="colonne droite">
+    <article class="carte">
+      <h2><svg class="i"><use href="#i-gauge"/></svg>Confiance</h2>
+      <div class="jauge">
+        <svg viewBox="0 0 200 116" aria-hidden="true">
+          <path class="jauge-fond" d="M20 100 A80 80 0 0 1 180 100"/>
+          <path class="jauge-valeur" id="jauge-valeur" d="M20 100 A80 80 0 0 1 180 100"/>
+          <line class="jauge-seuil" x1="100" y1="12" x2="100" y2="30"/>
+        </svg>
+        <div class="jauge-texte"><span id="confiance" class="mono">0</span><small>%</small></div>
+        <p class="note centre">Au-dessus du trait (50 %), la lampe obéit.</p>
+      </div>
+    </article>
+
+    <article class="carte">
+      <h2><svg class="i"><use href="#i-activity"/></svg>Ressemblance avec chaque ordre</h2>
+      <div class="distances" id="distances"></div>
+      <p class="note">Distance DTW au plus proche exemple : plus la barre est courte, plus le mot ressemble. Le trait marque le seuil.</p>
+    </article>
+
+    <article class="carte">
+      <h2><svg class="i"><use href="#i-info"/></svg>Détails</h2>
+      <dl class="details" id="details">
+        <dt>Source</dt><dd>-</dd>
+      </dl>
+    </article>
+  </section>
+
+  <!-- ======================================================= bas : le signal -->
+  <section class="carte signal">
+    <div class="signal-entete">
+      <h2><svg class="i"><use href="#i-audio-waveform"/></svg>Le signal</h2>
+      <div class="segmente" role="radiogroup" aria-label="Signal affiché" id="choix-signal">
+        <button role="radio" aria-checked="true" data-signal="entree">Entrée</button>
+        <button role="radio" aria-checked="false" data-signal="nettoye">Après nettoyage</button>
+      </div>
+      <div class="lecture">
+        <button class="bouton icone" id="ecouter-entree" disabled aria-label="Écouter l'entrée">
+          <svg class="i"><use href="#i-headphones"/></svg>Entrée
+        </button>
+        <button class="bouton icone" id="ecouter-nettoye" disabled aria-label="Écouter après nettoyage">
+          <svg class="i"><use href="#i-headphones"/></svg>Nettoyé
+        </button>
+      </div>
+    </div>
+    <div class="traces">
+      <div class="trace">
+        <span class="legende">Forme d'onde <em class="vad-legende">zone de parole détectée</em></span>
+        <canvas id="onde"></canvas>
+      </div>
+      <div class="trace">
+        <span class="legende">Spectrogramme, 0 à 8 kHz</span>
+        <canvas id="spectre"></canvas>
+      </div>
+      <div class="axe-temps mono"><span>0 s</span><span>0,5</span><span>1</span><span>1,5</span><span>2 s</span></div>
+      <div class="vide" id="signal-vide">
+        <svg class="i"><use href="#i-ear"/></svg>
+        <span>Le signal s'affichera ici après le premier ordre.</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- ========================================================= enrôlement -->
+<dialog class="fenetre" id="enrolement" aria-labelledby="titre-enrolement">
+  <div class="fenetre-entete">
+    <h2 id="titre-enrolement"><svg class="i"><use href="#i-user-plus"/></svg>Enrôler une voix</h2>
+    <button class="bouton icone seul" id="fermer-enrolement" aria-label="Fermer"><svg class="i"><use href="#i-x"/></svg></button>
+  </div>
+
+  <div class="etape-enrolement" id="enr-nom">
+    <p>La lampe apprend votre voix avec <strong>30 enregistrements</strong> : les 6 ordres, 5 fois chacun.
+      Comptez environ 3 minutes. Une session interrompue reprend où elle s'était arrêtée.</p>
+    <label for="nom-utilisateur">Identifiant</label>
+    <div class="ligne">
+      <input id="nom-utilisateur" placeholder="par exemple aziz" autocomplete="off" pattern="[a-z0-9_]+">
+      <button class="bouton principal" id="commencer-enrolement">Commencer<svg class="i"><use href="#i-chevron-right"/></svg></button>
+    </div>
+    <p class="note">Lettres minuscules sans accent, chiffres ou « _ ». Les enregistrements restent sur cet ordinateur.</p>
+    <div class="utilisateurs" id="liste-utilisateurs"></div>
+  </div>
+
+  <div class="etape-enrolement" id="enr-prise" hidden>
+    <div class="progression"><div id="barre-enrolement"></div></div>
+    <p class="compteur mono" id="compteur-enrolement">0 / 30</p>
+    <p class="a-dire">Dites</p>
+    <p class="mot-a-dire" id="mot-a-dire">takkal</p>
+    <div class="etiquettes centre" id="etiquettes-a-dire"></div>
+    <canvas id="onde-prise"></canvas>
+    <p class="message-prise" id="message-prise">Appuyez sur le micro, puis parlez.</p>
+    <div class="actions-prise">
+      <button class="bouton secondaire" id="prise-ecouter" disabled><svg class="i"><use href="#i-play"/></svg>Écouter</button>
+      <button class="bouton-micro petit" id="prise-micro" aria-label="Enregistrer">
+        <svg class="anneau" viewBox="0 0 120 120" aria-hidden="true">
+          <circle class="anneau-fond" cx="60" cy="60" r="54"/><circle class="anneau-progres" cx="60" cy="60" r="54"/>
+        </svg>
+        <svg class="i"><use href="#i-mic"/></svg>
+      </button>
+      <button class="bouton principal" id="prise-garder" disabled><svg class="i"><use href="#i-check"/></svg>Garder</button>
+    </div>
+    <div class="grille-prises" id="grille-prises"></div>
+  </div>
+
+  <div class="etape-enrolement fin" id="enr-fin" hidden>
+    <span class="medaille"><svg class="i"><use href="#i-sparkles"/></svg></span>
+    <h3>Votre voix est enregistrée</h3>
+    <p>La lampe utilisera vos 30 exemples en plus de ceux du corpus. C'est la variante « mixte », la meilleure dans le bruit à l'étape 10.</p>
+    <button class="bouton principal" id="utiliser-voix"><svg class="i"><use href="#i-check"/></svg>Utiliser ma voix</button>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" aria-live="assertive"></div>
+<audio id="lecteur"></audio>
+
+<script src="/static/app.js"></script>
+</body>
+</html>
