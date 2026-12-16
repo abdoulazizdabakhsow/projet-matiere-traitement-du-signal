@@ -32,6 +32,7 @@ Sous Linux avec Anaconda, sounddevice a aussi besoin de PortAudio : `conda insta
 - `python/modeles.py`, `python/exp_modeles.py` : étape 12, HMM-GMM et réseau de neurones contre DTW
 - `interface/` : étape 13, l'écran de contrôle. Un petit serveur Flask (`app.py`) sert une page HTML/CSS ; tout le calcul reste dans `python/`
 - `raspberry/` : étape 15, la vraie lampe. `test_led.py`, `serveur_lampe.py` et `lampe.service` tournent sur la Raspberry Pi ; tout est expliqué pas à pas dans `guide_fablab_raspberry.pdf` (généré par `sources/guide_fablab.py`)
+- `video/` : guide vidéo de l'étape 15 (`guide_fablab_raspberry.mp4`, 6 min 50, voix « Henri »). Pour la refaire : `python video/narration.py` (voix), puis `bash video/fabriquer_video.sh` (environ 10 minutes)
 - `enregistrerSession.m`, `chargerCommandes.m` : scripts MATLAB qui ont servi à enregistrer le corpus
 - `sources/fiche_etapes.py` : génère `fiche_etapes_projet_matiere.pdf` (feuille de route)
 - `resultats/` : figures et tableaux des mesures

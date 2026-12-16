@@ -1,0 +1,1 @@
+Tapez yes, puis le mot de passe. Rien ne s'affiche pendant la frappe : c'est normal.

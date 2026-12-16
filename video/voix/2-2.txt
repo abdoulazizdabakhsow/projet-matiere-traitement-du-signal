@@ -1,0 +1,1 @@
+La carte allume ou éteint la LED. Si elle tombe en panne, l'écran continue de marcher.

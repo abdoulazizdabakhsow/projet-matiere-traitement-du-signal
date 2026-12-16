@@ -1,0 +1,1 @@
+On câble toujours carte éteinte : sudo shutdown tiret h now, puis on débranche.

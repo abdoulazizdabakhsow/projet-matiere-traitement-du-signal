@@ -1,0 +1,1 @@
+Pour la soutenance : on installe le serveur comme service, il démarre tout seul.
