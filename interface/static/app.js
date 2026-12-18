@@ -104,6 +104,10 @@ async function init() {
 
   majMode();
   brancher();
+  // ?demo=on_wo&loc=L03 : affiche directement un exemple du corpus (captures d'écran pour la présentation)
+  const q = new URLSearchParams(location.search);
+  if (q.get("demo")) document.documentElement.classList.add("capture");
+  if (q.get("demo")) lancer(() => api("/api/corpus", { commande: q.get("demo"), locuteur: q.get("loc") || "", ...params() }));
 }
 
 // ------------------------------------------------------------ événements
@@ -353,6 +357,7 @@ function jauge(c) {
   const depart = Number(el.dataset.v || 0);
   const but = Math.floor(c * 100);          // 49,7 % doit rester sous le trait des 50 %
   el.dataset.v = but;
+  if (document.documentElement.classList.contains("capture")) { el.textContent = but; return; }
   const t0 = performance.now();
   const pas = (t) => {
     const p = Math.min(1, (t - t0) / 900);

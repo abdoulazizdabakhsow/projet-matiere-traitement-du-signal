@@ -87,6 +87,7 @@ h1 { font-size: 20px; }
   color: var(--texte-2); font-size: 13px; max-width: 300px;
 }
 .puce .i { width: 15px; height: 15px; }
+.puce[hidden] { display: none; }
 .puce span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voyant { width: 7px; height: 7px; border-radius: 50%; background: var(--texte-3); flex: none; }
 .puce.ok .voyant { background: var(--vert); box-shadow: 0 0 0 3px var(--vert-doux); }
@@ -522,3 +523,6 @@ input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* captures d'écran pour la présentation (?demo=...) : état final, sans animation */
+.capture *, .capture *::before, .capture *::after { animation: none !important; transition: none !important; }

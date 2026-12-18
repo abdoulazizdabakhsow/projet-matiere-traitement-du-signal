@@ -1417,7 +1417,13 @@ Promise.all([
   document.getElementById("etat").textContent = `Durée : ${minsec(TOTAL)}${Object.keys(DUREES).length ? " (avec voix)" : " (voix pas encore générée)"}`;
   window.PRET = true;
   window.DUREE = TOTAL;
-  if (p.has("auto")) fabriquer();          // utilisé par Chrome sans fenêtre (voir fabriquer_video.sh)
+  if (p.has("auto")) fabriquer();
+  if (p.has("montage")) {                 // image fixe du montage, LED allumée (pour la présentation)
+    document.body.style.padding = "0"; document.querySelector(".barre").style.display = "none";
+    cv.style.width = "1280px"; cv.style.borderRadius = "0";
+    fondBois();
+    dessinerMontage({ led: 1, res: 1, orange: 1, noir: 1, allume: true, pi: { usbc: 1, pwr: true, act: true } });
+  }          // utilisé par Chrome sans fenêtre (voir fabriquer_video.sh)
 });
 window.dessinerA = dessinerA;
 window.sousTitres = sousTitres;
