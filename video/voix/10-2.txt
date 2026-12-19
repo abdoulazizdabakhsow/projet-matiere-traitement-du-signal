@@ -1,1 +1,0 @@
-takkal : la lampe dessinée et la vraie LED s'allument ensemble.

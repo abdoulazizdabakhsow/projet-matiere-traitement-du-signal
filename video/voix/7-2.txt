@@ -1,1 +1,0 @@
-Impaires sur la rangée intérieure, paires sur le bord. Les broches 2 et 4 sont du 5 volts : jamais de fil dessus.

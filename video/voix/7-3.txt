@@ -1,1 +1,0 @@
-On utilisera la broche 9 (G N D, la masse) et la broche 11 (G P I O 17).

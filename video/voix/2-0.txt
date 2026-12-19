@@ -1,1 +1,0 @@
-Le PC reconnaît le mot prononcé, comme dans l'écran de contrôle.

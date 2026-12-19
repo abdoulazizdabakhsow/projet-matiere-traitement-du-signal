@@ -1,1 +1,0 @@
-Si le test avec la carte simulée marche chez vous, il ne restera que le matériel.

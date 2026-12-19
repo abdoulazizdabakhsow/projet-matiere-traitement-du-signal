@@ -1,1 +1,0 @@
-Sinon : LED à l'envers ? Fil sur la broche 11 et pas 17 ? Voir le tableau de pannes du guide.

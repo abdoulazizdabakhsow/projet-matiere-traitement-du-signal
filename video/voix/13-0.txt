@@ -1,1 +1,0 @@
-Toujours éteindre proprement : sudo shutdown tiret h now.

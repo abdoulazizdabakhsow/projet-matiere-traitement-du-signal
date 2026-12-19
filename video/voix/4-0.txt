@@ -1,1 +1,0 @@
-On écrit le système sur la carte micro S D avec Raspberry Pi Imager.

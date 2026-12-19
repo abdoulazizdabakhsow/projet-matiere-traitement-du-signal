@@ -1,1 +1,0 @@
-Dans un deuxième terminal du PC, copiez le dossier raspberry sur la carte avec S C P.

@@ -1,0 +1,584 @@
+\documentclass[11pt,a4paper]{article}
+% Rapport du projet matière. Compiler avec : xelatex rapport.tex (deux fois)
+% Même mise en page que le rapport du mini projet 16.
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb}
+\usepackage{babel}
+\babelprovide[import,main]{french}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{xcolor,graphicx,booktabs,tabularx,array,float,caption,enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlength{\parskip}{0.4em}
+\sloppy\setlength{\emergencystretch}{3em}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\AtBeginDocument{\renewcommand{\tablename}{Tableau}}
+\graphicspath{{../resultats/}{../presentation/images/}}
+
+\begin{document}
+
+%=====================================================================
+\begin{titlepage}
+\centering
+\includegraphics[width=3.2cm]{logo_EPT3_page_de_garde.png}\par
+\vspace{0.6cm}
+{\large École Polytechnique de Thiès\\Département Génie Informatique et Télécommunications\par}
+\vspace{1cm}
+{\large DIC1 GIT, 2026-2027 · Traitement du signal\par}
+\vspace{2cm}
+{\LARGE\bfseries De la voix à l'action\ldots\par}
+\vspace{0.8cm}
+{\large Développement d'un système électronique autonome\\ piloté par reconnaissance vocale\par}
+\vspace{2cm}
+{\large Réalisé par :\par}
+\vspace{0.3cm}
+Abdoul Aziz Dabakh SOW\\[0.3em]
+Amadou DIALLO\\[0.3em]
+Mourtalla NDIAYE\par
+\vspace{2cm}
+{\large Sous la direction de : Pr N.F. NGOM\par}
+\vspace{2cm}
+{\large Code source et résultats :\par}
+\vspace{0.2cm}
+{\small\href{https://github.com/abdoulazizdabakhsow/projet-matiere-traitement-du-signal}{\texttt{github.com/abdoulazizdabakhsow/projet-matiere-traitement-du-signal}}\par}
+\vfill
+{\large Décembre 2026\par}
+\end{titlepage}
+
+%=====================================================================
+\section*{Résumé}
+
+Ce rapport décrit un système qui allume ou éteint une lampe sur commande vocale, avec six mots : « allume-toi », « takkal » et « houbbu » pour allumer, « éteins-toi », « fayal » et « gnif » pour éteindre, en français, en wolof et en pulaar. Nous avons enregistré notre propre corpus (8 locuteurs, 448 fichiers), puis repris en Python la chaîne du mini projet 16 : détection de parole, MFCC avec deltas et normalisation CMVN, alignement temporel dynamique (DTW) et plus proche voisin. Trois ajouts répondent aux défauts relevés dans le mini projet : une soustraction spectrale appliquée seulement quand le bruit est fort, un seuil de confiance qui fait « ne rien faire » à la lampe en cas de doute, et un enrôlement de la voix de l'utilisateur. Sur des locuteurs absents des références, le système reconnaît le mot dans 95,1 \% des cas sans bruit (IC 95 \% : [90,2 ; 97,6]) et l'action dans 96,5 \%. À 10 dB de SNR, le nettoyage fait passer la précision de 53--84 \% à 85--89 \% selon le bruit. Avec le seuil, aucun des 16 silences de test n'est pris pour une commande, et 3 des 24 mots inconnus le sont ; en échange, 19,7 \% des vraies commandes sont ignorées. À nombre d'exemples égal, le HMM-GMM fait jeu égal avec la DTW sans bruit et la dépasse au bruit blanc ; un petit réseau de neurones reste en retrait. Un écran de contrôle en HTML/CSS pilote une lampe virtuelle et, par Wi-Fi, une LED reliée à une Raspberry Pi 4. La LED a été testée sur la carte réelle. Les chiffres reposent sur 8 locuteurs de langue maternelle pulaar, qui parlent aussi le wolof et le français, enregistrés dans une même pièce : ils ne valent que pour ce type de voix.
+
+\tableofcontents
+
+%=====================================================================
+\section{Introduction}
+
+Dans le mini projet 16, nous avions reconnu dix mots anglais de la base Google Speech Commands avec une chaîne classique sous MATLAB. Deux résultats nous avaient arrêtés. La DTW ne reconnaissait que 57,2 \% des mots dits par des locuteurs inconnus, contre 83,5 \% pour les locuteurs des références. Et sa précision tombait à 36--37 \% à 10 dB de SNR. Ce projet reprend la même chaîne et l'applique à un usage concret : commander une lampe à la voix, dans les trois langues que parlent les membres du groupe.
+
+Le cas d'une lampe ajoute une contrainte que le mini projet n'avait pas. Le système ne choisit plus seulement entre des mots connus. Il doit aussi savoir ne rien faire quand personne ne lui parle, quand on prononce un mot hors vocabulaire ou quand le bruit rend la décision douteuse. Une lampe qui s'allume parce que quelqu'un a dit « bonjour » est inutilisable.
+
+Ce projet répond à la question suivante :
+\begin{center}
+\emph{Comment commander une lampe par la voix, en wolof, en français et en pulaar, de façon fiable malgré le bruit, les locuteurs inconnus et les mots hors vocabulaire ?}
+\end{center}
+
+Le rapport suit les sept points demandés par l'énoncé. La section~\ref{sec:fondamentaux} présente les notions de base et les travaux sur lesquels nous nous appuyons. La section~\ref{sec:signaux} décrit les signaux utilisés : le corpus enregistré par le groupe et les bruits. La section~\ref{sec:methodo} détaille la méthodologie, et la section~\ref{sec:protocole} le protocole d'évaluation. La section~\ref{sec:resultats} présente les résultats. La section~\ref{sec:techno} décrit les technologies, la section~\ref{sec:application} l'application pratique, et la section~\ref{sec:bilan} fait le bilan et ouvre des perspectives.
+
+%=====================================================================
+\section{Notions de base et état de l'art}\label{sec:fondamentaux}
+
+\paragraph{Le signal de parole.} La parole est produite par une source (vibration des cordes vocales ou bruit de friction) filtrée par le conduit vocal. Le signal n'est pas stationnaire, mais les articulateurs bougent lentement : sur 20 à 30 ms, le conduit vocal varie peu. Cette hypothèse de \textbf{quasi-stationnarité à court terme} justifie l'analyse par trames courtes, sur lesquelles on calcule une transformée de Fourier. Dans nos enregistrements de 2 s, le mot occupe environ 30 \% du temps : le reste est du silence ou du bruit de fond.
+
+\paragraph{La représentation du signal.} Les coefficients cepstraux sur l'échelle Mel (MFCC, Davis et Mermelstein, 1980) décrivent l'enveloppe spectrale, liée au son prononcé, et écartent la fréquence fondamentale, liée au locuteur. Les coefficients dynamiques (deltas et delta-deltas) ajoutent l'évolution entre trames. La normalisation de la moyenne cepstrale (Furui, 1981), étendue à la variance (CMVN, Viikki et Laurila, 1998), retire l'effet d'un canal constant comme le micro ou la pièce.
+
+\paragraph{La reconnaissance de mots isolés.} L'alignement temporel dynamique (DTW, Sakoe et Chiba, 1978) compare un mot inconnu à des enregistrements de référence en compensant les différences de débit. Les modèles de Markov cachés à mélanges de gaussiennes (HMM-GMM, Rabiner, 1989) apprennent un modèle statistique par mot au lieu de mémoriser des exemples. Les réseaux de neurones les ont remplacés dans les grands systèmes (Hinton et al., 2012), et de petits réseaux convolutifs détectent aujourd'hui des mots-clés sur microcontrôleur (Zhang et al., 2017 ; Kim et al., 2021). Ces réseaux apprennent sur des dizaines de milliers d'exemples : notre corpus en compte 56 par mot, ce qui oriente le choix vers les méthodes classiques, que nous avions déjà programmées au mini projet.
+
+\paragraph{La réduction du bruit.} La soustraction spectrale (Boll, 1979) estime le spectre du bruit pendant les silences et le retire du spectre de chaque trame. Berouti et al. (1979) ont ajouté deux réglages : un facteur de sur-soustraction $\alpha$, qui retire un peu plus que le bruit estimé, et un plancher $\beta$, qui évite les valeurs négatives et limite le « bruit musical », ces petits pics isolés qui restent après soustraction.
+
+\paragraph{Le rejet des mots hors vocabulaire.} Un classifieur au plus proche voisin rend toujours une réponse, même pour un silence. La solution la plus simple compare une mesure de confiance à un seuil et refuse de décider au-delà. Le seuil règle un compromis entre deux erreurs : la fausse alarme (réagir à un mot qui n'est pas une commande) et le faux rejet (ignorer une vraie commande).
+
+\paragraph{Les langues du Sénégal.} Le wolof et le pulaar disposent de peu de données transcrites. Gauthier et al. (2016) ont constitué l'un des premiers corpus de reconnaissance de la parole en wolof, avec quelques heures de parole lue. Pour six commandes, une méthode qui ne demande que quelques exemples par mot, comme la DTW, n'a pas besoin de ces ressources.
+
+%=====================================================================
+\section{Signaux utilisés}\label{sec:signaux}
+
+\subsection{Vocabulaire}
+
+Le tableau~\ref{tab:vocabulaire} donne les six commandes. Chaque action est dite dans les trois langues. Deux classes s'y ajoutent, que la lampe ne doit pas prendre pour une commande : le silence (ne rien dire pendant 2 s) et les mots inconnus. L'orthographe est celle des noms de fichiers. Les mots ont été choisis et prononcés par les locuteurs eux-mêmes, qui parlent les trois langues (section suivante).
+
+\begin{table}[H]\centering
+\begin{tabular}{lllll}
+\toprule
+Action & Français & Wolof & Pulaar & Hasard \\
+\midrule
+Allumer & allume\_toi & takkal & Houbbu & \\
+Éteindre & eteint\_toi & fayal & gnif & \\
+\midrule
+Mot (6 classes) & & & & 17 \% \\
+Action (2 classes) & & & & 50 \% \\
+\bottomrule
+\end{tabular}
+\caption{Les six commandes, et la précision d'un choix au hasard sur le mot et sur l'action.}\label{tab:vocabulaire}
+\end{table}
+
+\subsection{Corpus et protocole d'enregistrement}
+
+Nous avons enregistré nos propres voix, car aucune base publique ne contient ces six mots. Un protocole écrit et un texte de consentement ont été signés par chaque volontaire (document \texttt{Protocole\_et\_consentement.pdf}). L'enregistrement s'est fait sous MATLAB avec le script \texttt{enregistrerSession.m}, qui guide la session, nomme les fichiers et contrôle le niveau d'entrée.
+
+Huit locuteurs (L01 à L08) ont participé. Tous ont le pulaar pour langue maternelle et parlent aussi le wolof et le français. Chacun a enregistré 56 fichiers : les 6 commandes répétées 8 fois, 3 silences et 5 mots inconnus (« bonjour » et « aller » en français, « nieuweul » et « demal » en wolof, « gnam » en pulaar). Le corpus compte 448 fichiers WAV mono de 2 s, à 16 kHz sur 16 bits. Le nom du fichier code le locuteur, la commande et la répétition (exemple : \texttt{L01\_on\_wo\_03.wav}), et un tableau \texttt{metadonnees.csv} donne pour chaque fichier l'appareil et le lieu. Tous les fichiers ont été enregistrés avec le même ordinateur portable, dans une pièce calme. Les enregistrements restent hors du dépôt GitHub, pour respecter le consentement.
+
+\subsection{Contrôle d'écoute}
+
+Un contrôle automatique de l'énergie a signalé 32 fichiers suspects : mot coupé au début ou à la fin des 2 s, mot très faible, son dans un silence. Nous les avons écoutés un par un avec le programme \texttt{controle\_ecoute.py}. 28 étaient bons. Un silence qui contenait un son a été réenregistré. Trois fichiers du locuteur L05 étaient mauvais et sont écartés de toutes les mesures. Nous avons aussi corrigé \texttt{metadonnees.csv} : une ligne décalée et trois écritures différentes du même appareil.
+
+\subsection{Bruits et niveau de bruit}
+
+Le tableau~\ref{tab:bruits} donne les bruits utilisés. Les deux premiers sont ceux du mini projet. Nous avons ajouté deux bruits de maison, plus proches de l'usage d'une lampe : de la vaisselle, et un ventilateur pivotant dont le bruit change toutes les 10 s environ. Deux autres bruits, rose et vélo d'appartement, servent seulement au réglage des paramètres et ne sont jamais utilisés au test.
+
+\begin{table}[H]\centering
+\begin{tabularx}{\linewidth}{llL}
+\toprule
+Bruit & Rôle & Source \\
+\midrule
+Bruit blanc & test & Speech Commands v2, \texttt{\_background\_noise\_} (Warden, 2018) \\
+Robinet & test & idem \\
+Vaisselle & test & idem \\
+Ventilateur pivotant & test & Freesound, uEffects, son 395645, converti en 16 kHz mono \\
+Bruit rose, vélo & réglage & Speech Commands v2 \\
+\bottomrule
+\end{tabularx}
+\caption{Bruits de fond utilisés.}\label{tab:bruits}
+\end{table}
+
+Le bruit est ajouté avant toute la chaîne, à six niveaux : sans bruit, 30, 20, 10, 5 et 0 dB de SNR. Un extrait du bruit est multiplié par un gain $g$ :
+\[
+g = \sqrt{\frac{P_s}{P_b\,10^{\mathrm{SNR}/10}}}, \qquad y = x + g\,b.
+\]
+Le mini projet calculait la puissance $P_s$ du signal sur tout le clip, silences compris. Comme le mot n'occupe qu'environ 30 \% des 2 s, le SNR réel sur la parole était plus élevé que le SNR annoncé : de 5 dB en moyenne, et jusqu'à 10 dB selon le fichier. Nous calculons maintenant $P_s$ sur les seules trames de parole, celles qui sont à moins de 30 dB de la trame la plus forte. L'écart entre le SNR demandé et le SNR obtenu sur la parole est inférieur à $10^{-14}$ dB. Un « 10 dB » de ce projet est donc plus difficile qu'un « 10 dB » du mini projet. Pour un fichier donné, le même extrait de bruit sert à tous les niveaux : seul le volume change. Les références restent toujours propres.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\linewidth]{etape6_bruit.png}
+\caption{Un même fichier (« allume-toi », L01) sans bruit puis avec le bruit de vaisselle à 20, 10 et 0 dB : forme d'onde (haut) et spectrogramme (bas). Les bandes de la voix disparaissent peu à peu dans le bruit.}
+\end{figure}
+
+%=====================================================================
+\section{Méthodologie}\label{sec:methodo}
+
+La figure~\ref{fig:chaine} résume la chaîne. Tous les réglages sont regroupés dans un fichier unique (\texttt{config.py}), l'équivalent du \texttt{configProjet.m} du mini projet ; le tableau~\ref{tab:reglages} les récapitule.
+
+\begin{figure}[H]\centering
+\fbox{\parbox{0.92\linewidth}{\centering
+Micro ou fichier (2 s, 16 kHz) $\rightarrow$ SNR estimé : si $<$ 15 dB, soustraction spectrale $\rightarrow$ VAD $\rightarrow$ préaccentuation $\rightarrow$ trames de 25 ms (pas 10 ms), Hamming $\rightarrow$ FFT 512 points $\rightarrow$ 26 filtres Mel $\rightarrow$ log $\rightarrow$ DCT (13 MFCC) $\rightarrow$ deltas, delta-deltas, CMVN (39 valeurs par trame) $\rightarrow$ DTW contre toutes les références $\rightarrow$ plus proche voisin $\rightarrow$ distance $\le$ seuil ? $\rightarrow$ allumer, éteindre ou ne rien faire}}
+\caption{Chaîne de traitement, du son à la lampe.}\label{fig:chaine}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{llLl}
+\toprule
+Étape & Paramètre & Valeur & Origine \\
+\midrule
+Échantillonnage & $f_e$ & 16 kHz & mini projet \\
+Préaccentuation & $\alpha$ & 0,97 & mini projet \\
+Trames & durée, pas & 25 ms, 10 ms & mini projet \\
+Fenêtre & type & Hamming & mini projet \\
+Banc Mel & filtres, FFT & 26, 512 points & mini projet \\
+MFCC & coefficients & 13 (+ 13 $\Delta$ + 13 $\Delta\Delta$), CMVN & mini projet \\
+VAD & seuil & bruit de fond + 12 dB & mini projet \\
+Nettoyage & $\alpha$, $\beta$ & 2 ; 0,05 & réglés en validation \\
+Nettoyage & déclenchement & SNR estimé $<$ 15 dB & réglé en validation \\
+DTW & décision & 1-NN, distance normalisée par $I+J$, sans bande & mini projet \\
+Rejet & seuil sur la distance & 3,38 (voix inconnue), 3,44 (enrôlée) & réglé en validation \\
+HMM-GMM & états, gaussiennes & 6, 4 & mini projet \\
+MLP & neurones cachés & 64, régularisation 0,01 & fixé à l'avance \\
+\bottomrule
+\end{tabularx}
+\caption{Réglages de la chaîne. « Réglé en validation » : choisi sur des données qui ne servent pas au test (section~\ref{sec:protocole}).}\label{tab:reglages}
+\end{table}
+
+\subsection{Prétraitement et détection de parole}
+
+Le signal est centré puis normalisé. La préaccentuation $y(n) = x(n) - 0{,}97\,x(n-1)$ relève les hautes fréquences, dont l'énergie décroît d'environ 6 dB par octave dans la voix. La détection d'activité vocale (VAD) est celle du mini projet : l'énergie de chaque trame est comparée au niveau du bruit de fond, estimé par le 10\textsuperscript{e} percentile des énergies du clip, plus 12 dB. Les détections de moins de 50 ms sont supprimées et deux trames de marge sont ajoutées de chaque côté du mot (figure~\ref{fig:vad}). Un défaut est connu : un petit bruit juste avant le mot (respiration, clic) peut avancer le début détecté.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\linewidth]{etape7_vad.png}
+\caption{Détection de parole sur trois commandes du locuteur L01 : signal avec les bornes retenues en rouge (haut), énergie des trames et seuil (bas).}\label{fig:vad}
+\end{figure}
+
+\subsection{Extraction des caractéristiques}
+
+Le spectre de puissance de chaque trame passe dans 26 filtres triangulaires répartis sur l'échelle Mel, $m = 2595 \log_{10}(1 + f/700)$. Le logarithme des énergies transforme le produit source-filtre en somme, et la transformée en cosinus discrète décorrèle ces log-énergies. On garde les 13 premiers coefficients, qui décrivent l'enveloppe spectrale. Les deltas et delta-deltas sont calculés par régression sur 5 trames. La CMVN centre et réduit chaque coefficient sur l'enregistrement. Chaque trame de 10 ms donne 39 valeurs.
+
+Ce code est une traduction ligne à ligne des fonctions MATLAB du mini projet. Nous l'avons vérifié contre la bibliothèque librosa : les sommets des filtres Mel sont identiques, et les MFCC, une fois les trames alignées, ont une corrélation de 0,98 à 1,00 avec ceux de librosa sur 60 fichiers, au-dessus du seuil de 0,95 que nous avions fixé au mini projet.
+
+\subsection{Nettoyage du bruit}
+
+La soustraction spectrale travaille sur une transformée de Fourier à court terme (trames de 32 ms, fenêtre de Hann, recouvrement de 75 \%). Le spectre du bruit $N(f)$ est la moyenne du spectre de puissance sur les 20 \% de trames les plus faibles, supposées sans parole. Le spectre nettoyé est
+\[
+|S(f,t)|^2 = \max\bigl(|Y(f,t)|^2 - \alpha\,N(f),\ \beta\,N(f)\bigr),
+\]
+avec $\alpha = 2$ et $\beta = 0{,}05$. La phase du signal bruité est conservée, et le signal est reconstruit par transformée inverse.
+
+Le premier essai nettoyait tous les fichiers à reconnaître. Mesuré sur le test, il faisait chuter la précision sans bruit de 95,1 \% à 71,8 \% : sur un fichier propre, les trames « de bruit » contiennent en fait le début ou la fin du mot, et la soustraction retire de la parole. Nous avons donc ajouté une condition. Le programme estime d'abord le SNR du fichier, en comparant la puissance des trames de parole à celle des trames les plus faibles, et ne nettoie que si ce SNR est sous 15 dB. Ce seuil a été choisi sur la validation (répétitions 1 à 5, bruits rose et vélo à 20, 10 et 5 dB), sans regarder à nouveau le test. Parmi sept variantes, il donne la meilleure précision moyenne : 90,6 \%, contre 84,8 \% en nettoyant toujours et 74,3 \% sans nettoyage. Les seuils de 20 et 25 dB (88,9 et 87,4 \%) et la règle de Berouti, où $\alpha$ varie avec le SNR de chaque trame (78,5 à 84,1 \%), font moins bien.
+
+L'estimation du SNR est fiable dans la zone qui compte. Sur 100 fichiers avec du bruit rose, la médiane estimée est de 17,5 dB pour un SNR réel de 20 dB et de 8,3 dB pour 10 dB. Elle est sous-estimée à très faible SNR (3,1 dB pour 0 dB), ce qui ne change pas la décision de nettoyer.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\linewidth]{etape8_spectrogrammes.png}
+\caption{Spectrogrammes d'un « allume-toi » (L01) : propre, avec du bruit blanc à 5 dB, puis après soustraction spectrale. Les bandes de la voix réapparaissent au-dessus d'un fond atténué.}
+\end{figure}
+
+\subsection{Reconnaissance par DTW}
+
+La DTW cherche le chemin d'alignement monotone entre les trames du mot inconnu et celles d'une référence qui minimise la somme des distances euclidiennes locales :
+\[
+D(i,j) = d(\mathbf{a}_i,\mathbf{b}_j) + \min\{D(i-1,j),\ D(i-1,j-1),\ D(i,j-1)\}.
+\]
+La distance finale est divisée par $I+J$ pour ne pas favoriser les références courtes. Le mot inconnu reçoit l'étiquette de la référence la plus proche. Sur les séquences jouets du mini projet, notre fonction donne DTW(A,B) = 2 et DTW(A,C) = 8, les mêmes valeurs qu'en MATLAB. Les boucles sont compilées avec numba : le code reste celui du mini projet, environ 100 fois plus rapide qu'en Python pur.
+
+\subsection{Décision « ne rien faire »}
+
+Après la DTW, nous connaissons la distance du mot à chaque référence. Nous avons comparé deux mesures de doute sur la validation. La première est la distance au plus proche voisin, grande si le mot ne ressemble à aucune référence. La seconde est le rapport entre cette distance et la distance à la meilleure référence de l'action opposée, proche de 1 quand le système hésite entre allumer et éteindre. Pour chaque mesure, le seuil retenu minimise l'erreur équilibrée, moyenne du taux de faux rejets et du taux de fausses alarmes. La distance l'emporte (erreur équilibrée de 7,6 \% contre 12,6 \% pour le rapport, en moyenne sur les deux modes). Le seuil vaut 3,38 en voix inconnue et 3,44 en voix enrôlée. Si la distance le dépasse, la lampe ne fait rien.
+
+L'écran de contrôle affiche une confiance $c = 1 - d/(2s)$, bornée entre 0 et 1, où $d$ est la distance et $s$ le seuil : la confiance vaut 50 \% exactement au seuil.
+
+\subsection{Enrôlement de l'utilisateur}
+
+Le programme \texttt{enrolement.py} fait dire à l'utilisateur cinq fois chaque commande au micro (30 enregistrements), avec un contrôle de niveau à chaque prise. Trois façons de choisir les références sont possibles : celles du corpus seulement (voix inconnue), celles de l'utilisateur seulement (voix enrôlée), ou les deux réunies (mode mixte). Le mode retenu pour la démonstration est choisi à la section~\ref{sec:resultats}.
+
+\subsection{Méthodes comparées}
+
+Le mini projet n'avait pas pu séparer l'effet du modèle de celui des données : ses HMM apprenaient sur 200 exemples par mot, la DTW sur 20. Ici, trois méthodes apprennent sur exactement les mêmes exemples, environ 56 par mot.
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{HMM-GMM} : un HMM gauche-droite de 6 états par commande, avec 4 gaussiennes à covariances diagonales par état, appris par entraînement de Viterbi en 8 itérations. C'est la traduction des fonctions MATLAB du mini projet.
+\item \textbf{Réseau de neurones (MLP)} : chaque mot est ramené à 20 trames par interpolation linéaire (780 valeurs), puis classé par un réseau à une couche cachée de 64 neurones (scikit-learn).
+\end{itemize}
+
+Ces réglages ont été fixés avant toute mesure et ne sont pas choisis sur le test.
+
+%=====================================================================
+\section{Protocole expérimental}\label{sec:protocole}
+
+\subsection{Voix inconnue et voix enrôlée}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Voix inconnue} : validation croisée par locuteur. Les références viennent des 7 autres locuteurs (environ 333 fichiers), et on teste le 8\textsuperscript{e}. Chaque locuteur passe à son tour (8 tours). Une personne n'est jamais à la fois dans les références et dans le test.
+\item \textbf{Voix enrôlée} : les répétitions 1 à 5 d'un locuteur servent de références (30 fichiers), ses répétitions 6 à 8 servent de test.
+\end{itemize}
+
+Les deux cas sont testés sur les mêmes fichiers, les répétitions 6 à 8 : 8 locuteurs × 6 commandes × 3 répétitions, moins les fichiers écartés, soit 142 commandes. Pour le rejet, le test compte aussi 16 silences (silences 2 et 3) et 24 mots inconnus (« aller », « demal » et « gnam »), soit 40 faux mots, un par langue au moins.
+
+\subsection{Ne jamais régler sur le test}
+
+Choisir un réglage en regardant le test, puis annoncer le résultat de ce même test, surestime la précision. Tous les réglages ont donc été choisis sur des données qui ne servent pas au test (tableau~\ref{tab:partage}).
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{lLL}
+\toprule
+Réglage & Choisi sur & Mesuré sur (test) \\
+\midrule
+Nettoyage : $\alpha$, $\beta$, seuil de 15 dB & répétitions 1 à 5 ; bruits rose et vélo & répétitions 6 à 8 ; blanc, robinet, vaisselle, ventilateur \\
+Seuil de confiance & répétitions 1 à 5 ; « bonjour », « nieuweul » ; silence 1 & répétitions 6 à 8 ; « aller », « demal », « gnam » ; silences 2 et 3 \\
+HMM-GMM, MLP & fixés à l'avance & répétitions 6 à 8 \\
+\bottomrule
+\end{tabularx}
+\caption{Partage entre réglage et test.}\label{tab:partage}
+\end{table}
+
+\subsection{Métriques}
+
+Nous mesurons la précision sur le \textbf{mot} (6 classes, hasard à 17 \%) et sur l'\textbf{action} (allumer ou éteindre, hasard à 50 \%). Un « houbbu » reconnu comme « takkal » est une erreur sur le mot, mais l'action est juste : la lampe s'allume. La précision est aussi donnée par langue. Avec 142 fichiers de test, l'incertitude est large : nous donnons l'intervalle de confiance à 95 \% de Wilson (1927), qui reste correct près de 100 \%. À 95 \% de précision, il va d'environ 90 \% à 98 \%. Pour comparer deux systèmes sur les mêmes fichiers, nous utilisons le test de McNemar (1947), qui ne compte que les fichiers où les deux systèmes diffèrent. Pour le rejet, nous mesurons le taux de fausses alarmes (faux mots acceptés) et le taux de faux rejets (vraies commandes ignorées).
+
+\subsection{Vérification des modules}
+
+Chaque module Python se vérifie seul (\texttt{python donnees.py}, \texttt{python bruit.py}, etc.). Le script \texttt{verifier\_tout.py} fait passer au système complet des commandes d'un locuteur jamais vu, sans bruit, avec du bruit de robinet à 10 dB, un silence et un mot inconnu, puis recommence avec l'enrôlement.
+
+%=====================================================================
+\section{Résultats et analyse}\label{sec:resultats}
+
+Sauf mention contraire, les précisions portent sur les 142 commandes de test (répétitions 6 à 8) en voix inconnue. Un écart inférieur à l'intervalle de confiance ne se commente pas. Le tableau~\ref{tab:synthese} résume les résultats du système final ; les sous-sections détaillent chaque expérience.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{Lll}
+\toprule
+Mesure & Résultat & IC 95 \% \\
+\midrule
+Précision sur le mot, sans bruit & 95,1 \% & [90,2 ; 97,6] \\
+Précision sur l'action, sans bruit & 96,5 \% & [92,0 ; 98,5] \\
+Mot à 10 dB, avant puis après nettoyage & 53--84 \% $\rightarrow$ 85--89 \% & selon le bruit \\
+Mot à 0 dB, avant puis après nettoyage & 25--39 \% $\rightarrow$ 40--73 \% & selon le bruit \\
+Silences pris pour une commande (avec seuil) & 0 sur 16 & [0 ; 19,4] \\
+Mots inconnus pris pour une commande (avec seuil) & 3 sur 24 & [4,3 ; 31,0] \\
+Vraies commandes ignorées (avec seuil) & 19,7 \% & [14,0 ; 27,0] \\
+Actions contraires à la demande, à 0 dB (avec seuil) & 0 \% & 4 bruits \\
+Temps de calcul par commande & 20 à 60 ms & sans objet \\
+\bottomrule
+\end{tabularx}
+\caption{Synthèse des résultats du système final (voix inconnue, 142 commandes et 40 faux mots de test).}\label{tab:synthese}
+\end{table}
+
+\subsection{Exp01 : précision sans bruit}
+
+Avec 56 références par mot, la DTW reconnaît 95,1 \% des mots (135 sur 142) et 96,5 \% des actions. Le mini projet donnait 57,2 \% sur dix mots anglais. Trois différences peuvent expliquer cet écart, et nous ne les avons pas séparées : nos six mots sont très différents les uns des autres, nos huit locuteurs ont enregistré avec le même micro dans la même pièce, et nous avons environ 56 références par mot contre 20.
+
+Les sept erreurs sont réparties ainsi (figure~\ref{fig:confusion}). Deux « houbbu » sont pris pour « takkal » : la langue est fausse mais l'action est juste. Les cinq autres sont toutes des commandes « éteindre » prises pour « allumer », dans les trois langues. Nous n'avons pas trouvé d'erreur dans l'autre sens et nous n'expliquons pas cette asymétrie ; cinq cas ne suffisent pas pour conclure. Par langue, la précision est de 97,9 \% en français, 95,8 \% en wolof et 91,5 \% en pulaar, sur environ 47 fichiers chacune : ces trois valeurs ne sont pas statistiquement différentes.
+
+En voix enrôlée (5 références par mot, celles de la personne testée), la précision est de 94,4 \% sur le mot et 97,2 \% sur l'action, indiscernable de la voix inconnue. Le mini projet trouvait 26 points d'écart entre locuteurs connus et inconnus. Ici, nos locuteurs sont proches (même groupe, même micro, même pièce) et la voix enrôlée n'a que 5 références par mot contre 56.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\linewidth]{etape7_confusion.png}
+\caption{Matrices de confusion sans bruit (répétitions 6 à 8). Chaque ligne est la commande dite, chaque colonne la commande reconnue ; la diagonale donne les bonnes réponses.}\label{fig:confusion}
+\end{figure}
+
+\subsection{Exp02 : bruit, avant et après nettoyage}
+
+Sans nettoyage, rien ne change jusqu'à 20 dB (94 à 97 \%). La précision s'effondre ensuite : 53 à 84 \% à 10 dB, 35 à 56 \% à 5 dB et 25 à 39 \% à 0 dB. Le bruit blanc est le plus gênant, le ventilateur le moins. Avec le nettoyage conditionnel, le signal propre est inchangé (95,1 \%) et la précision à 10 dB passe à 85--89 \% pour les quatre bruits (tableau~\ref{tab:nettoyage}, figure~\ref{fig:avantapres}). Les gains les plus nets sont au bruit blanc et au robinet : de 33 et 30 points à 10 dB, de 36 et 41 points à 5 dB. Les intervalles avant et après ne se touchent pas.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lcccc}
+\toprule
+SNR & Bruit blanc & Robinet & Vaisselle & Ventilateur \\
+\midrule
+Sans bruit & 95,1 (95,1) & 95,1 (95,1) & 95,1 (95,1) & 95,1 (95,1) \\
+20 dB & 97,2 (94,4) & 97,9 (95,1) & 96,5 (97,2) & 97,2 (97,2) \\
+10 dB & 85,9 (52,8) & 88,7 (58,5) & 84,5 (67,6) & 84,5 (83,8) \\
+5 dB & 72,5 (36,6) & 75,4 (34,5) & 66,9 (44,4) & 81,7 (56,3) \\
+0 dB & 40,1 (24,6) & 44,4 (24,6) & 44,4 (26,1) & 72,5 (38,7) \\
+\bottomrule
+\end{tabular}
+\caption{Précision sur le mot (\%) en voix inconnue, après nettoyage (sans nettoyage entre parenthèses). IC 95 \% d'environ $\pm$ 6 à 8 points.}\label{tab:nettoyage}
+\end{table}
+
+À 10 dB, la précision sur l'action atteint 90 à 92 \%. À 0 dB, elle reste entre 64 et 85 \% : la lampe se trompe encore souvent, d'où l'intérêt du seuil de l'exp04.
+
+Le nettoyage a une limite : le ventilateur pivotant. Son bruit change quand il se tourne vers le micro, alors que la soustraction suppose un spectre de bruit constant sur les 2 s. En voix inconnue, le gain reste net à 5 et 0 dB. En voix enrôlée, le nettoyage fait perdre 20 points à 10 dB (83,8 \% sans, 64,1 \% avec). Nous n'avons pas trouvé pourquoi cette perte n'apparaît qu'en voix enrôlée ; une hypothèse non testée est qu'avec 5 références par mot, une seule référence mal alignée après nettoyage suffit à faire basculer la décision.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.8\linewidth]{etape8_avant_apres.png}
+\caption{Précision selon le SNR, avant (tirets) et après nettoyage (traits pleins), pour les quatre bruits. Haut : précision sur le mot ; bas : sur l'action. Zone colorée : IC 95 \% ; pointillés : hasard.}\label{fig:avantapres}
+\end{figure}
+
+\subsection{Exp03 : seuil de confiance}
+
+Sans seuil, la lampe choisit toujours une commande : elle réagit à 100 \% des silences et des mots inconnus. Avec le seuil réglé sur la validation, aucun des 16 silences de test n'est accepté. Trois des 24 mots inconnus le sont : « aller » pris pour « fayal », et « gnam » pris pour « gnif » ou « fayal ». Ce sont des sons proches (la finale -al, l'attaque gn-). En voix enrôlée, 4 faux mots sur 40 sont acceptés.
+
+Le prix à payer est le faux rejet : 19,7 \% des vraies commandes sont ignorées en voix inconnue, 8,5 \% en voix enrôlée. L'utilisateur doit alors répéter. Aucune commande acceptée n'a donné l'action contraire en voix inconnue. La figure~\ref{fig:compromis} montre tout le compromis : en déplaçant le seuil, on échange des fausses alarmes contre des faux rejets. Le taux de faux rejets mesuré au test (19,7 \%) est le même qu'en validation (19,7 \%) : le seuil n'a pas été surajusté.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.7\linewidth]{etape9_compromis.png}
+\caption{Compromis entre fausses alarmes et faux rejets selon le seuil, pour les deux mesures de doute (test, sans bruit). Le point noir est le seuil retenu, réglé à part sur la validation.}\label{fig:compromis}
+\end{figure}
+
+Dans le bruit, le seuil change le comportement de la lampe (tableau~\ref{tab:rejetbruit}, figure~\ref{fig:rejetbruit}). À 0 dB sans seuil, la lampe fait le contraire de la demande une fois sur trois au bruit blanc, au robinet et à la vaisselle. Avec le seuil, plus jamais : elle préfère ne rien faire. Mais à 10 dB, elle n'exécute plus que 44 à 61 \% des vraies commandes. Le seuil a été réglé sur des fichiers propres ; un seuil qui dépendrait du SNR estimé serait une piste, que nous n'avons pas testée.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lcccc}
+\toprule
+ & Bruit blanc & Robinet & Vaisselle & Ventilateur \\
+\midrule
+10 dB, action juste sans seuil & 92,3 & 92,3 & 90,1 & 90,1 \\
+10 dB, action juste avec seuil & 61,3 & 54,9 & 44,4 & 52,8 \\
+0 dB, action contraire sans seuil & 33,8 & 35,9 & 33,1 & 15,5 \\
+0 dB, action contraire avec seuil & 0,0 & 0,0 & 0,0 & 0,0 \\
+\bottomrule
+\end{tabular}
+\caption{Ce que fait la lampe dans le bruit (voix inconnue, \% des 142 vraies commandes). Le reste des commandes est ignoré.}\label{tab:rejetbruit}
+\end{table}
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\linewidth]{etape9_bruit.png}
+\caption{Ce que fait la lampe dans le bruit, sans seuil (barre de gauche) et avec seuil (barre de droite) : vert, l'action demandée ; rouge, l'action contraire ; gris hachuré, rien.}\label{fig:rejetbruit}
+\end{figure}
+
+\subsection{Exp04 : enrôlement}
+
+Les trois façons de choisir les références sont mesurées sur les mêmes 142 fichiers, nettoyage compris (tableau~\ref{tab:enrolement}, figure~\ref{fig:enrolement}). Sans bruit, les trois sont indiscernables (95,1, 93,7 et 95,8 \%). Dans le bruit, le mode mixte gagne 2 à 3 points sur la voix inconnue. L'écart est faible, mais le test de McNemar sur l'ensemble des conditions bruitées le confirme : sur les 69 essais où les deux modes diffèrent, le mode mixte a raison 62 fois ($p < 0{,}001$). La voix enrôlée seule fait moins bien, surtout au ventilateur : 5 références par mot ne suffisent pas.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccccc}
+\toprule
+Références & Sans bruit & 20 dB & 10 dB & 5 dB & 0 dB \\
+\midrule
+Corpus seul (voix inconnue) & 95,1 & 97,2 & 85,9 & 74,1 & 50,4 \\
+Utilisateur seul (voix enrôlée) & 93,7 & 96,5 & 81,3 & 70,6 & 45,8 \\
+Corpus + utilisateur (mixte) & 95,8 & 98,6 & 88,6 & 76,8 & 53,3 \\
+\bottomrule
+\end{tabular}
+\caption{Précision sur le mot (\%) selon les références, moyenne des quatre bruits, nettoyage compris.}\label{tab:enrolement}
+\end{table}
+
+Nous retenons le mode mixte pour la démonstration : l'utilisateur ajoute sa voix aux références du corpus, il ne les remplace pas.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.55\linewidth]{etape10_enrolement.png}
+\caption{Précision selon le SNR pour les trois façons de choisir les références (moyenne des quatre bruits).}\label{fig:enrolement}
+\end{figure}
+
+\subsection{Exp05 : DTW, HMM-GMM et réseau de neurones}
+
+Les trois méthodes apprennent sur les mêmes exemples (environ 56 par mot) et sont testées sur les mêmes fichiers, nettoyage compris (tableau~\ref{tab:modeles}, figure~\ref{fig:modeles}). C'est le test « à nombre d'exemples égal » qui n'avait pas abouti au mini projet.
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccc}
+\toprule
+Condition & DTW & HMM-GMM & MLP \\
+\midrule
+Sans bruit & 95,1 & 93,0 & 83,1 \\
+Bruit blanc, 10 dB & 85,9 & \textbf{98,6} & 72,5 \\
+Bruit blanc, 5 dB & 72,5 & 81,0 & 50,0 \\
+Robinet, 10 dB & 88,7 & \textbf{95,8} & 76,1 \\
+Robinet, 5 dB & 75,4 & 78,9 & 55,6 \\
+Vaisselle, 10 dB & 84,5 & 83,1 & 65,5 \\
+Vaisselle, 5 dB & 66,9 & 67,6 & 46,5 \\
+Ventilateur, 10 dB & 84,5 & 83,8 & 56,3 \\
+Ventilateur, 5 dB & 81,7 & 82,4 & 45,8 \\
+\bottomrule
+\end{tabular}
+\caption{Précision sur le mot (\%), voix inconnue, mêmes exemples d'apprentissage. En gras : écart avec la DTW statistiquement significatif (McNemar, $p < 0{,}05$).}\label{tab:modeles}
+\end{table}
+
+Sans bruit, la DTW et le HMM-GMM sont équivalents : ils diffèrent sur 7 fichiers seulement (5 en faveur de la DTW, 2 du HMM-GMM, $p = 0{,}45$). Le HMM-GMM résiste mieux au bruit blanc à 10 dB (98,6 \% contre 85,9 \%, $p < 0{,}001$) et au robinet à 10 dB (95,8 \% contre 88,7 \%, $p = 0{,}03$). Au bruit blanc à 5 dB, l'écart de 8,5 points est à la limite ($p = 0{,}06$). Pour la vaisselle et le ventilateur, les deux méthodes sont au même niveau. Le mini projet trouvait 29 points d'avance au HMM-GMM, avec dix fois plus d'exemples que la DTW. À données égales, cette avance disparaît sans bruit.
+
+Le réseau de neurones est en retrait partout (83,1 \% sans bruit, $p < 0{,}001$ contre la DTW dans toutes les conditions). Avec 56 exemples par mot, il n'a pas assez de données pour apprendre ce que la DTW obtient par simple comparaison.
+
+\begin{figure}[H]\centering
+\includegraphics[width=0.85\linewidth]{etape12_modeles.png}
+\caption{Précision des trois méthodes sans bruit et avec bruit (barres : IC 95 \%). Pointillés : hasard.}\label{fig:modeles}
+\end{figure}
+
+\begin{table}[H]\centering\small
+\begin{tabular}{lccc}
+\toprule
+Méthode & Apprentissage & Reconnaissance d'un mot & Taille \\
+\midrule
+DTW & aucun & 57 ms & environ 756 000 valeurs stockées \\
+HMM-GMM & 25 s & 22 ms & 11 412 paramètres \\
+MLP & 0,5 s & 0,7 ms & 50 374 paramètres \\
+\bottomrule
+\end{tabular}
+\caption{Coût des trois méthodes (moyenne sur les 8 tours).}\label{tab:couts}
+\end{table}
+
+Nous gardons la DTW pour la démonstration malgré l'avantage du HMM-GMM au bruit blanc. Elle n'a pas d'apprentissage : l'enrôlement d'un utilisateur se fait en ajoutant ses 30 enregistrements aux références, sans réentraîner de modèle. Et le seuil de confiance a été réglé sur ses distances.
+
+\subsection{Exp06 : point de contrôle de bout en bout}
+
+Le script \texttt{verifier\_tout.py} passe 14 vérifications sur 14. Sur les essais du système complet avec un locuteur jamais vu, il donne 5 réponses justes, 2 refus par prudence (la lampe ne fait rien) et aucune action fausse. Le traitement d'une commande prend 20 à 60 ms selon la charge de la machine, pour 2 s de son et environ 360 références en mode mixte. Les caractéristiques des références occupent environ 6 Mo en mémoire. La lampe réagit donc moins d'un dixième de seconde après la fin des 2 s d'écoute.
+
+Nous n'avons pas mesuré la précision au micro en direct, dans une salle avec un vrai bruit. Tous les chiffres ci-dessus portent sur des fichiers enregistrés et sur un bruit ajouté par calcul.
+
+%=====================================================================
+\section{Technologies utilisées}\label{sec:techno}
+
+\subsection{De MATLAB à Python}
+
+Le corpus a été enregistré sous MATLAB, comme le mini projet. Pendant le projet, la licence d'essai de MATLAB a expiré. L'énoncé autorise MATLAB ou Python : nous avons traduit la chaîne en Python, fonction par fonction, et vérifié chaque traduction (MFCC contre librosa, DTW sur les séquences jouets). Le tableau~\ref{tab:outils} donne les outils.
+
+\begin{table}[H]\centering\small
+\begin{tabularx}{\linewidth}{lL}
+\toprule
+Outil & Usage \\
+\midrule
+MATLAB & enregistrement du corpus (\texttt{enregistrerSession.m}, \texttt{chargerCommandes.m}) \\
+NumPy, SciPy & calcul, FFT, transformée de Fourier à court terme, lecture des WAV \\
+Numba & compilation des boucles de la DTW et de l'algorithme de Viterbi \\
+scikit-learn & mélanges de gaussiennes (HMM-GMM) et réseau de neurones \\
+pandas, Matplotlib & tableaux de résultats et figures \\
+sounddevice & accès au micro, avec choix automatique de l'entrée qui capte du son \\
+librosa & vérification de nos MFCC uniquement \\
+Flask & serveur de l'écran de contrôle \\
+HTML, CSS, JavaScript & affichage de l'écran de contrôle \\
+gpiozero & commande de la LED sur la Raspberry Pi \\
+Git, GitHub & partage du code entre les trois membres \\
+\bottomrule
+\end{tabularx}
+\caption{Outils utilisés.}\label{tab:outils}
+\end{table}
+
+\subsection{Organisation du code}
+
+Tout le code de calcul est dans le dossier \texttt{python/}, un module par étape (\texttt{caracteristiques.py}, \texttt{nettoyage.py}, \texttt{dtw.py}, \texttt{confiance.py}, \texttt{modeles.py}, etc.). Le système complet tient dans un seul objet, \texttt{Reconnaisseur} (\texttt{reconnaisseur.py}), qui reçoit un signal et renvoie l'action, le mot, la langue, la confiance et les distances à chaque commande. Chaque expérience a son script (\texttt{exp\_avant.py}, \texttt{exp\_nettoyage.py}, \texttt{exp\_rejet.py}, \texttt{exp\_enrolement.py}, \texttt{exp\_modeles.py}), qui écrit ses tableaux et ses figures dans \texttt{resultats/}. Toutes les expériences se relancent en moins d'une minute chacune.
+
+\subsection{Écran de contrôle}
+
+L'énoncé demande une interface graphique qui couvre toutes les fonctionnalités. Nous l'avons écrite en HTML et CSS plutôt qu'avec une bibliothèque graphique Python, pour la liberté de mise en page et les animations. Un petit serveur Flask (\texttt{interface/app.py}) charge le \texttt{Reconnaisseur} et répond aux demandes de la page. Tout le traitement du signal reste en Python ; le JavaScript ne fait que dessiner ce que le serveur renvoie. Les polices et les icônes sont copiées dans le projet : l'écran fonctionne sans connexion Internet.
+
+L'écran permet de :
+\begin{itemize}[leftmargin=*]
+\item parler au micro pendant 2 s (bouton ou barre d'espace), importer un fichier WAV, ou tirer un fichier du corpus au hasard ; dans ce dernier cas, le locuteur du fichier est retiré des références, pour rester en voix inconnue ;
+\item ajouter un des quatre bruits à trois niveaux (léger 20 dB, moyen 10 dB, fort 0 dB) ;
+\item voir la forme d'onde et le spectrogramme avant et après nettoyage, la partie détectée comme parole, et écouter les deux versions ;
+\item lire le mot reconnu, sa langue, la confiance sur une jauge, et la distance à chacune des six commandes ;
+\item régler la prudence du seuil, de 75 à 130 \% de la valeur réglée à l'exp03 ;
+\item enrôler un utilisateur (30 prises guidées) puis choisir les références : corpus, utilisateur ou les deux ;
+\item voir la lampe virtuelle s'allumer ou s'éteindre, et l'état de la lampe réelle si elle est branchée.
+\end{itemize}
+
+\subsection{Lampe réelle sur Raspberry Pi}
+
+La reconnaissance tourne sur le PC ; la carte ne reçoit que la décision. Nous avons choisi ce partage parce que tout le système est déjà mesuré sur le PC et qu'il n'y a rien à réinstaller sur la carte. Une Raspberry Pi 4 Model B, sous Raspberry Pi OS Lite, fait tourner un petit serveur HTTP (\texttt{raspberry/serveur\_lampe.py}) qui n'utilise que la bibliothèque standard de Python et gpiozero. Il répond à trois adresses : \texttt{/on} allume, \texttt{/off} éteint, \texttt{/etat} renvoie l'état. Un service systemd (\texttt{lampe.service}) le lance au démarrage de la carte. Le PC et la carte sont sur le même réseau Wi-Fi, par exemple le partage de connexion d'un téléphone, et la carte se trouve par son nom, \texttt{lampe.local}.
+
+Côté PC, l'option \texttt{python app.py --lampe http://lampe.local:8000} fait envoyer chaque décision à la carte, avec un délai d'attente d'une seconde pour que l'écran ne reste jamais bloqué si la carte ne répond pas. Un voyant « Lampe réelle » apparaît alors dans l'écran, avec le temps de réponse de la carte.
+
+Le montage est une LED en série avec une résistance de 220 ou 330 $\Omega$, entre la broche GPIO 17 (broche physique 11) et la masse (broche 9). Un module relais pourrait remplacer la LED (option \texttt{--relais-inverse} pour les modules actifs à l'état bas), mais nous ne branchons pas de tension secteur sans encadrement. Un guide pas à pas (\texttt{guide\_fablab\_raspberry.pdf}) et une vidéo de 6 min 50 décrivent la préparation de la carte, le câblage et les essais. Le serveur a d'abord été testé sur le PC en mode simulation (\texttt{--simulation}), puis sur la carte réelle au fablab : la LED s'allume et s'éteint sur commande vocale, et l'écran de contrôle affiche l'état de la lampe réelle.
+
+%=====================================================================
+\section{Application pratique}\label{sec:application}
+
+\subsection{La lampe commandée à la voix}
+
+L'application est la commande d'une lampe par la voix, dans la langue que l'utilisateur préfère. La figure~\ref{fig:ecran} montre l'écran de contrôle après un « takkal » : la lampe virtuelle est allumée, la jauge indique la confiance et les barres de droite donnent la ressemblance avec chaque commande. Le schéma de la figure~\ref{fig:montage} montre le montage réalisé sur la Raspberry Pi.
+
+Trois scénarios servent à la démonstration :
+\begin{enumerate}[leftmargin=*]
+\item « takkal » (wolof) : la lampe s'allume ;
+\item « gnif » (pulaar) : la lampe s'éteint ;
+\item un mot inconnu ou un silence : rien ne se passe.
+\end{enumerate}
+Si la carte ne répond pas le jour de la soutenance, la même démonstration se fait avec la lampe virtuelle de l'écran de contrôle.
+
+\begin{figure}[H]\centering
+\begin{minipage}[t]{0.47\linewidth}\centering
+\includegraphics[width=\linewidth]{ecran_takkal.png}
+\caption{Écran de contrôle après la commande « takkal » (wolof) : lampe allumée, confiance, distances aux six commandes, signal et réglages du bruit.}\label{fig:ecran}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.5\linewidth}\centering
+\includegraphics[width=\linewidth]{montage_led.png}
+\caption{Schéma du montage : LED et résistance sur une plaque d'essai, reliées à la broche GPIO 17 et à la masse de la Raspberry Pi 4.}\label{fig:montage}
+\end{minipage}
+\end{figure}
+
+\subsection{Autres usages}
+
+\paragraph{Accessibilité.} Une personne à mobilité réduite peut commander une lampe, un ventilateur ou un appel à l'aide sans se lever. Le vocabulaire est petit et l'utilisateur unique : l'enrôlement s'y prête. Mais notre système ignore une vraie commande sur cinq en voix inconnue, et 8,5 \% en voix enrôlée. Pour un appel à l'aide, ce taux est trop élevé ; il faudrait un seuil réglé pour cet usage et une mesure sur des voix fatiguées ou atypiques, que nous n'avons pas.
+
+\paragraph{Agriculture.} Un producteur qui parle wolof ou pulaar et ne lit pas forcément le français pourrait commander une pompe d'irrigation par quelques mots. Les contraintes sont le bruit extérieur, un téléphone d'entrée de gamme et une connexion intermittente, donc un traitement local. La DTW demande peu d'exemples et tient sur une petite carte. Notre nettoyage n'a pas été testé sur un bruit de moteur, qui change sans arrêt comme le ventilateur pivotant, le cas où il marche le moins bien.
+
+%=====================================================================
+\section{Bilan et perspectives}\label{sec:bilan}
+
+\subsection{Bilan}
+
+Sur six commandes en trois langues, la DTW reconnaît 95,1 \% des mots et 96,5 \% des actions pour des locuteurs absents des références. Le bruit reste le principal obstacle : sans traitement, la précision tombe à 53--84 \% à 10 dB. La soustraction spectrale, appliquée seulement quand le SNR estimé est sous 15 dB, la ramène à 85--89 \% sans dégrader le signal propre. Le seuil de confiance supprime les réactions aux silences et presque toutes celles aux mots inconnus ; en échange, l'utilisateur doit répéter une commande sur cinq. Ajouter sa voix aux références du corpus apporte 2 à 3 points dans le bruit. À nombre d'exemples égal, le HMM-GMM vaut la DTW sans bruit et la dépasse au bruit blanc ; le réseau de neurones manque de données.
+
+Par rapport au mini projet, trois questions laissées ouvertes ont reçu une réponse. Le SNR est maintenant mesuré sur la parole. Le test DTW contre HMM-GMM à données égales a abouti. Et la lampe sait ne rien faire, ce que le mini projet ne mesurait pas.
+
+\subsection{Limites}
+
+\begin{itemize}[leftmargin=*]
+\item Huit locuteurs seulement, tous du même groupe, enregistrés avec le même ordinateur dans la même pièce. Une « voix inconnue » n'est pas si inconnue : les chiffres ne valent que pour ce type de locuteurs.
+\item 142 commandes et 40 faux mots de test : les intervalles de confiance sont larges, de $\pm$ 4 à $\pm$ 8 points.
+\item Le bruit est ajouté par calcul. Nous n'avons pas mesuré la précision au micro, avec un bruit réel.
+\item La soustraction spectrale marche mal sur un bruit qui change sans arrêt (ventilateur pivotant).
+\item Le seuil de confiance, réglé sans bruit, devient trop prudent dans le bruit : à 10 dB, la lampe n'exécute que 44 à 61 \% des commandes.
+\item « gnif » n'a qu'une syllabe, alors que notre protocole en demandait au moins deux.
+\end{itemize}
+
+\subsection{Perspectives}
+
+La première est d'élargir le corpus : plus de locuteurs, d'âges et d'accents différents, enregistrés avec plusieurs téléphones et dans plusieurs pièces. Elle conditionne la valeur de tous les autres chiffres. Ensuite, un seuil de confiance qui dépend du SNR estimé pourrait limiter les faux rejets dans le bruit, et un spectre de bruit mis à jour trame par trame pourrait suivre un ventilateur ou un moteur. Le HMM-GMM, meilleur au bruit blanc, pourrait être combiné à la DTW. Enfin, la reconnaissance pourrait tourner sur la Raspberry Pi elle-même : la DTW prend 57 ms par mot sur le PC, et il faudrait mesurer ce temps sur la carte avant de supprimer le PC de la chaîne. La même carte pourrait alors piloter d'autres appareils, à condition de passer par un relais adapté et un encadrement pour la tension secteur.
+
+%=====================================================================
+\begin{thebibliography}{99}\footnotesize
+\bibitem{davis} S. Davis, P. Mermelstein, « Comparison of parametric representations for monosyllabic word recognition in continuously spoken sentences », \emph{IEEE Transactions on Acoustics, Speech, and Signal Processing}, 1980.
+\bibitem{sakoe} H. Sakoe, S. Chiba, « Dynamic programming algorithm optimization for spoken word recognition », \emph{IEEE Transactions on Acoustics, Speech, and Signal Processing}, 1978.
+\bibitem{rabiner} L. Rabiner, « A tutorial on hidden Markov models and selected applications in speech recognition », \emph{Proceedings of the IEEE}, 1989.
+\bibitem{rabinersambur} L. Rabiner, M. Sambur, « An algorithm for determining the endpoints of isolated utterances », \emph{Bell System Technical Journal}, 1975.
+\bibitem{furui} S. Furui, « Cepstral analysis technique for automatic speaker verification », \emph{IEEE Transactions on Acoustics, Speech, and Signal Processing}, 1981.
+\bibitem{viikki} O. Viikki, K. Laurila, « Cepstral domain segmental feature vector normalization for noise robust speech recognition », \emph{Speech Communication}, 1998.
+\bibitem{boll} S. Boll, « Suppression of acoustic noise in speech using spectral subtraction », \emph{IEEE Transactions on Acoustics, Speech, and Signal Processing}, 1979.
+\bibitem{berouti} M. Berouti, R. Schwartz, J. Makhoul, « Enhancement of speech corrupted by acoustic noise », \emph{ICASSP}, 1979.
+\bibitem{hinton} G. Hinton et al., « Deep Neural Networks for Acoustic Modeling in Speech Recognition: The Shared Views of Four Research Groups », \emph{IEEE Signal Processing Magazine}, 2012.
+\bibitem{zhang} Y. Zhang, N. Suda, L. Lai, V. Chandra, « Hello Edge: Keyword Spotting on Microcontrollers », arXiv:1711.07128, 2017.
+\bibitem{kim} B. Kim, S. Chang, J. Lee, D. Sung, « Broadcasted Residual Learning for Efficient Keyword Spotting », \emph{Interspeech}, 2021.
+\bibitem{gauthier} E. Gauthier, L. Besacier, S. Voisin, M. Melese, U. P. Elingui, « Collecting Resources in Sub-Saharan African Languages for Automatic Speech Recognition: a Case Study of Wolof », \emph{LREC}, 2016.
+\bibitem{warden} P. Warden, « Speech Commands: A Dataset for Limited-Vocabulary Speech Recognition », arXiv:1804.03209, 2018.
+\bibitem{wilson} E. B. Wilson, « Probable inference, the law of succession, and statistical inference », \emph{Journal of the American Statistical Association}, 1927.
+\bibitem{mcnemar} Q. McNemar, « Note on the sampling error of the difference between correlated proportions or percentages », \emph{Psychometrika}, 1947.
+\bibitem{pedregosa} F. Pedregosa et al., « Scikit-learn: Machine Learning in Python », \emph{Journal of Machine Learning Research}, 2011.
+\bibitem{mcfee} B. McFee et al., « librosa: Audio and Music Signal Analysis in Python », \emph{Proceedings of the 14th Python in Science Conference}, 2015.
+\bibitem{mini} A. A. D. Sow, A. Diallo, M. Ndiaye, « Reconnaissance automatique de mots isolés dans un signal bruité et variable en locuteur », rapport du mini projet 16, École Polytechnique de Thiès, 2026.
+\end{thebibliography}
+
+\end{document}

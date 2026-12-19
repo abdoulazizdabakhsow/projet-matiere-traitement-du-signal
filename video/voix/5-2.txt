@@ -1,1 +1,0 @@
-Attendez 3 minutes : au premier démarrage, elle applique les réglages et redémarre une fois.

@@ -1,1 +1,0 @@
-Sur le PC : ping vérifie que la carte est sur le réseau, puis S S H ouvre son terminal.

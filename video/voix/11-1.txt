@@ -1,1 +1,0 @@
-Test : sudo reboot. Une minute plus tard, la carte répond sans rien relancer.

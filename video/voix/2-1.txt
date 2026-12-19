@@ -1,1 +1,0 @@
-Il envoie seulement on ou off à la carte, par le Wi-Fi du téléphone.
