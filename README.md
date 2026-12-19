@@ -31,11 +31,12 @@ Sous Linux avec Anaconda, sounddevice a aussi besoin de PortAudio : `conda insta
 - `python/verifier_tout.py` : étape 11, point de contrôle de bout en bout
 - `python/modeles.py`, `python/exp_modeles.py` : étape 12, HMM-GMM et réseau de neurones contre DTW
 - `interface/` : étape 13, l'écran de contrôle. Un petit serveur Flask (`app.py`) sert une page HTML/CSS ; tout le calcul reste dans `python/`
-- `raspberry/` : étape 15, la vraie lampe. `test_led.py`, `serveur_lampe.py` et `lampe.service` tournent sur la Raspberry Pi ; tout est expliqué pas à pas dans `guide_fablab_raspberry.pdf` (généré par `sources/guide_fablab.py`)
-- `video/` : guide vidéo de l'étape 15 (`guide_fablab_raspberry.mp4`, 6 min 50, voix « Henri »). Pour la refaire : `python video/narration.py` (voix), puis `bash video/fabriquer_video.sh` (environ 10 minutes)
+- `raspberry/` : étape 15, la vraie lampe. `test_led.py`, `serveur_lampe.py` et `lampe.service` tournent sur la Raspberry Pi ; le guide pas à pas du fablab se génère avec `python sources/guide_fablab.py`
 - `enregistrerSession.m`, `chargerCommandes.m` : scripts MATLAB qui ont servi à enregistrer le corpus
-- `sources/fiche_etapes.py` : génère `fiche_etapes_projet_matiere.pdf` (feuille de route)
+- `sources/` : scripts qui génèrent les documents de travail en PDF (`fiche_etapes.py` : feuille de route ; `compte_rendu.py` : compte rendu des étapes 4 à 12 ; `guide_fablab.py` : guide Raspberry Pi). Les PDF ne sont pas dans le dépôt
 - `resultats/` : figures et tableaux des mesures
+- `rapport/` : rapport final (`rapport_groupe1.pdf`, 20 pages) et sa source LaTeX (`rapport.tex`, à compiler deux fois avec `xelatex`)
+- `presentation/` : présentation de la soutenance (`présentation_groupe1.pptx`) et ses images
 
 Chaque module Python se vérifie seul. Depuis `python/` :
 
@@ -61,4 +62,4 @@ python app.py --lampe http://lampe.local:8000   # étape 15 : pilote aussi la LE
 ```
 
 ## Données
-Les enregistrements ne sont pas dans ce dépôt (confidentialité, voir le protocole). Placer le corpus dans `donnees/commandes/` (un dossier par locuteur) et les bruits de fond dans `donnees/bruits/`.
+Les enregistrements ne sont pas dans ce dépôt (confidentialité, selon le consentement signé par les volontaires). Placer le corpus dans `donnees/commandes/` (un dossier par locuteur) et les bruits de fond dans `donnees/bruits/`.
