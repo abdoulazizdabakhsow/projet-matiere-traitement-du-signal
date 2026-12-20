@@ -54,7 +54,7 @@ Ce rapport décrit un système qui allume ou éteint une lampe sur commande voca
 %=====================================================================
 \section{Introduction}
 
-Dans le mini projet 16, nous avions reconnu dix mots anglais de la base Google Speech Commands avec une chaîne classique sous MATLAB. Deux résultats nous avaient arrêtés. La DTW ne reconnaissait que 57,2 \% des mots dits par des locuteurs inconnus, contre 83,5 \% pour les locuteurs des références. Et sa précision tombait à 36--37 \% à 10 dB de SNR. Ce projet reprend la même chaîne et l'applique à un usage concret : commander une lampe à la voix, dans les trois langues que parlent les membres du groupe.
+Dans le mini projet 16, nous avions reconnu dix mots anglais de la base Google Speech Commands avec une chaîne classique sous MATLAB. Deux résultats nous avaient arrêtés. La DTW ne reconnaissait que 57,2 \% des mots dits par des locuteurs inconnus, contre 83,5 \% pour les locuteurs des références. Et sa précision tombait à 36--37 \% à 10 dB de SNR. Ce projet reprend la même chaîne et l'applique à un usage concret : commander une lampe à la voix, en wolof, en français et en pulaar.
 
 Le cas d'une lampe ajoute une contrainte que le mini projet n'avait pas. Le système ne choisit plus seulement entre des mots connus. Il doit aussi savoir ne rien faire quand personne ne lui parle, quand on prononce un mot hors vocabulaire ou quand le bruit rend la décision douteuse. Une lampe qui s'allume parce que quelqu'un a dit « bonjour » est inutilisable.
 
@@ -104,7 +104,7 @@ Action (2 classes) & & & & 50 \% \\
 
 \subsection{Corpus et protocole d'enregistrement}
 
-Nous avons enregistré nos propres voix, car aucune base publique ne contient ces six mots. Un protocole écrit et un texte de consentement ont été signés par chaque volontaire (document \texttt{Protocole\_et\_consentement.pdf}). L'enregistrement s'est fait sous MATLAB avec le script \texttt{enregistrerSession.m}, qui guide la session, nomme les fichiers et contrôle le niveau d'entrée.
+Aucune base publique ne contient ces six mots : nous avons donc constitué notre propre corpus, avec des volontaires extérieurs au groupe. Un protocole écrit et un texte de consentement ont été signés par chaque volontaire. L'enregistrement s'est fait sous MATLAB avec le script \texttt{enregistrerSession.m}, qui guide la session, nomme les fichiers et contrôle le niveau d'entrée.
 
 Huit locuteurs (L01 à L08) ont participé. Tous ont le pulaar pour langue maternelle et parlent aussi le wolof et le français. Chacun a enregistré 56 fichiers : les 6 commandes répétées 8 fois, 3 silences et 5 mots inconnus (« bonjour » et « aller » en français, « nieuweul » et « demal » en wolof, « gnam » en pulaar). Le corpus compte 448 fichiers WAV mono de 2 s, à 16 kHz sur 16 bits. Le nom du fichier code le locuteur, la commande et la répétition (exemple : \texttt{L01\_on\_wo\_03.wav}), et un tableau \texttt{metadonnees.csv} donne pour chaque fichier l'appareil et le lieu. Tous les fichiers ont été enregistrés avec le même ordinateur portable, dans une pièce calme. Les enregistrements restent hors du dépôt GitHub, pour respecter le consentement.
 
@@ -304,7 +304,7 @@ Avec 56 références par mot, la DTW reconnaît 95,1 \% des mots (135 sur 142) e
 
 Les sept erreurs sont réparties ainsi (figure~\ref{fig:confusion}). Deux « houbbu » sont pris pour « takkal » : la langue est fausse mais l'action est juste. Les cinq autres sont toutes des commandes « éteindre » prises pour « allumer », dans les trois langues. Nous n'avons pas trouvé d'erreur dans l'autre sens et nous n'expliquons pas cette asymétrie ; cinq cas ne suffisent pas pour conclure. Par langue, la précision est de 97,9 \% en français, 95,8 \% en wolof et 91,5 \% en pulaar, sur environ 47 fichiers chacune : ces trois valeurs ne sont pas statistiquement différentes.
 
-En voix enrôlée (5 références par mot, celles de la personne testée), la précision est de 94,4 \% sur le mot et 97,2 \% sur l'action, indiscernable de la voix inconnue. Le mini projet trouvait 26 points d'écart entre locuteurs connus et inconnus. Ici, nos locuteurs sont proches (même groupe, même micro, même pièce) et la voix enrôlée n'a que 5 références par mot contre 56.
+En voix enrôlée (5 références par mot, celles de la personne testée), la précision est de 94,4 \% sur le mot et 97,2 \% sur l'action, indiscernable de la voix inconnue. Le mini projet trouvait 26 points d'écart entre locuteurs connus et inconnus. Ici, nos locuteurs sont proches (même langue maternelle, même micro, même pièce) et la voix enrôlée n'a que 5 références par mot contre 56.
 
 \begin{figure}[H]\centering
 \includegraphics[width=0.8\linewidth]{etape7_confusion.png}
@@ -501,7 +501,7 @@ La reconnaissance tourne sur le PC ; la carte ne reçoit que la décision. Nous 
 
 Côté PC, l'option \texttt{python app.py --lampe http://lampe.local:8000} fait envoyer chaque décision à la carte, avec un délai d'attente d'une seconde pour que l'écran ne reste jamais bloqué si la carte ne répond pas. Un voyant « Lampe réelle » apparaît alors dans l'écran, avec le temps de réponse de la carte.
 
-Le montage est une LED en série avec une résistance de 220 ou 330 $\Omega$, entre la broche GPIO 17 (broche physique 11) et la masse (broche 9). Un module relais pourrait remplacer la LED (option \texttt{--relais-inverse} pour les modules actifs à l'état bas), mais nous ne branchons pas de tension secteur sans encadrement. Un guide pas à pas (\texttt{guide\_fablab\_raspberry.pdf}) et une vidéo de 6 min 50 décrivent la préparation de la carte, le câblage et les essais. Le serveur a d'abord été testé sur le PC en mode simulation (\texttt{--simulation}), puis sur la carte réelle au fablab : la LED s'allume et s'éteint sur commande vocale, et l'écran de contrôle affiche l'état de la lampe réelle.
+Le montage est une LED en série avec une résistance de 220 ou 330 $\Omega$, entre la broche GPIO 17 (broche physique 11) et la masse (broche 9). Un module relais pourrait remplacer la LED (option \texttt{--relais-inverse} pour les modules actifs à l'état bas), mais nous ne branchons pas de tension secteur sans encadrement. Le système a été testé sur la carte réelle au fablab : la LED s'allume et s'éteint sur commande vocale.
 
 %=====================================================================
 \section{Application pratique}\label{sec:application}
@@ -516,7 +516,6 @@ Trois scénarios servent à la démonstration :
 \item « gnif » (pulaar) : la lampe s'éteint ;
 \item un mot inconnu ou un silence : rien ne se passe.
 \end{enumerate}
-Si la carte ne répond pas le jour de la soutenance, la même démonstration se fait avec la lampe virtuelle de l'écran de contrôle.
 
 \begin{figure}[H]\centering
 \begin{minipage}[t]{0.47\linewidth}\centering
@@ -547,7 +546,7 @@ Par rapport au mini projet, trois questions laissées ouvertes ont reçu une ré
 \subsection{Limites}
 
 \begin{itemize}[leftmargin=*]
-\item Huit locuteurs seulement, tous du même groupe, enregistrés avec le même ordinateur dans la même pièce. Une « voix inconnue » n'est pas si inconnue : les chiffres ne valent que pour ce type de locuteurs.
+\item Huit locuteurs seulement, de même langue maternelle, enregistrés avec le même ordinateur dans la même pièce. Une « voix inconnue » n'est pas si inconnue : les chiffres ne valent que pour ce type de locuteurs.
 \item 142 commandes et 40 faux mots de test : les intervalles de confiance sont larges, de $\pm$ 4 à $\pm$ 8 points.
 \item Le bruit est ajouté par calcul. Nous n'avons pas mesuré la précision au micro, avec un bruit réel.
 \item La soustraction spectrale marche mal sur un bruit qui change sans arrêt (ventilateur pivotant).
@@ -557,7 +556,15 @@ Par rapport au mini projet, trois questions laissées ouvertes ont reçu une ré
 
 \subsection{Perspectives}
 
-La première est d'élargir le corpus : plus de locuteurs, d'âges et d'accents différents, enregistrés avec plusieurs téléphones et dans plusieurs pièces. Elle conditionne la valeur de tous les autres chiffres. Ensuite, un seuil de confiance qui dépend du SNR estimé pourrait limiter les faux rejets dans le bruit, et un spectre de bruit mis à jour trame par trame pourrait suivre un ventilateur ou un moteur. Le HMM-GMM, meilleur au bruit blanc, pourrait être combiné à la DTW. Enfin, la reconnaissance pourrait tourner sur la Raspberry Pi elle-même : la DTW prend 57 ms par mot sur le PC, et il faudrait mesurer ce temps sur la carte avant de supprimer le PC de la chaîne. La même carte pourrait alors piloter d'autres appareils, à condition de passer par un relais adapté et un encadrement pour la tension secteur.
+Les quatre pistes ci-dessous reprennent celles de la présentation, de la plus simple à la plus longue à mettre en place.
+
+\paragraph{Plus de locuteurs et d'environnements.} Nos huit locuteurs ont la même langue maternelle et ont été enregistrés avec le même ordinateur, dans la même pièce. La suite la plus utile est d'élargir le corpus : des personnes de langue maternelle wolof et française, d'âges différents, et des enregistrements faits au téléphone, dans une cuisine, une cour ou une salle de classe. Le protocole et le script d'enregistrement existent déjà. Avec trente locuteurs au lieu de huit, l'intervalle de confiance sur la précision passerait d'environ $\pm$ 4 points à $\pm$ 2. Et un vrai bruit, enregistré avec le micro de la démonstration, remplacerait le bruit ajouté par calcul.
+
+\paragraph{Nettoyage adapté aux bruits variables.} Notre soustraction spectrale estime le spectre du bruit une seule fois sur les 2 s, à partir des trames les plus faibles. Elle échoue quand le bruit change pendant l'enregistrement, comme le ventilateur pivotant (perte de 20 points en voix enrôlée à 10 dB). Deux pistes sont possibles. La première met à jour le spectre du bruit trame par trame, pendant les moments sans parole repérés par la VAD. La seconde remplace la soustraction par un filtre de Wiener, qui atténue chaque fréquence selon son SNR estimé au lieu de retirer une quantité fixe. Le seuil de confiance devrait aussi dépendre du SNR estimé : réglé sans bruit, il ignore près de la moitié des vraies commandes à 10 dB.
+
+\paragraph{Reconnaissance embarquée sur la Raspberry Pi.} Aujourd'hui, le PC fait toute la reconnaissance et la carte ne reçoit que la décision. Faire tourner la chaîne sur la Raspberry Pi supprimerait le PC et le réseau Wi-Fi : un micro USB branché sur la carte suffirait. La DTW prend 57 ms par mot sur le PC ; la carte est plus lente, et il faudrait mesurer ce temps avant de choisir la méthode. Le HMM-GMM est un bon candidat : 22 ms par mot sur le PC, 11 412 paramètres au lieu d'environ 756 000 valeurs stockées, et une meilleure tenue au bruit blanc. L'enrôlement serait alors plus long, car il faudrait réentraîner les modèles sur la carte.
+
+\paragraph{Piloter d'autres appareils électriques.} Le serveur de la carte répond déjà à \texttt{/on} et \texttt{/off} sur une broche GPIO. Avec un module relais et plusieurs broches, il pourrait commander un ventilateur, une prise ou une pompe. Il faudrait ajouter des mots au vocabulaire, par exemple le nom de l'appareil suivi de l'action, et vérifier que la précision tient avec plus de classes. Le passage à la tension secteur demande un relais adapté et l'encadrement du fablab.
 
 %=====================================================================
 \begin{thebibliography}{99}\footnotesize
